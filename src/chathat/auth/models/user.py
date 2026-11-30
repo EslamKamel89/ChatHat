@@ -26,6 +26,12 @@ class User(SQLModel, table=True):
     id: int | None = primary_key_field()
     organization_id: int = organization_id_field()
     email: str = Field(max_length=320, unique=True)
+    password_hash: str | None = Field(
+        default=None,
+        max_length=255,
+        exclude=True,
+        repr=False,
+    )
     is_owner: bool = Field(default=False)
     created_at: datetime | None = created_at_field()
     updated_at: datetime | None = updated_at_field()

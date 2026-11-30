@@ -7,7 +7,10 @@ authors = [{ name = "EslamKamel89", email = "eslam_kamel_89@hotmail.com" }]
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "anyio>=4.16.0",
+    "argon2-cffi>=25.1.0",
     "asyncpg>=0.32.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.162.4",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",

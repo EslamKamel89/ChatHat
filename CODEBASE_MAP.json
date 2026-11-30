@@ -1377,5 +1377,165 @@
         ]
       }
     ]
+  },
+  "src/chathat/auth/routes/sessions.py": {
+    "summary": "Registers authentication and dashboard routes and bounds credential request bodies before JSON parsing.",
+    "namespace": "chathat.auth.routes.sessions",
+    "functions": [
+      {
+        "name": "set_session_cookie",
+        "parameters": [
+          {
+            "name": "response",
+            "type": "Response"
+          },
+          {
+            "name": "token",
+            "type": "str"
+          },
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "register",
+        "async": true,
+        "parameters": [
+          {
+            "name": "registration",
+            "type": "Registration"
+          },
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "SignedIn",
+        "decorators": [
+          "credentials_router.post('/auth/register', status_code=201, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
+        ]
+      },
+      {
+        "name": "login",
+        "async": true,
+        "parameters": [
+          {
+            "name": "credentials",
+            "type": "Credentials"
+          },
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "SignedIn",
+        "decorators": [
+          "credentials_router.post('/auth/login', dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
+        ]
+      },
+      {
+        "name": "dashboard",
+        "async": true,
+        "parameters": [
+          {
+            "name": "response",
+            "type": "Response"
+          },
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          }
+        ],
+        "returns": "SignedIn",
+        "decorators": [
+          "router.get('/dashboard')"
+        ]
+      },
+      {
+        "name": "logout",
+        "async": true,
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "CsrfProtectedIdentity"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "Response",
+        "decorators": [
+          "router.post('/auth/logout', status_code=204)"
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "CredentialRoute",
+        "kind": "class",
+        "bases": [
+          "APIRoute"
+        ],
+        "methods": [
+          {
+            "name": "get_route_handler",
+            "parameters": [
+              {
+                "name": "self"
+              }
+            ],
+            "returns": "Callable[[Request], Coroutine[Any, Any, Response]]"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/core/dependencies/request.py": {
+    "summary": "Provides a reusable dependency that requires the application/json request media type.",
+    "namespace": "chathat.core.dependencies.request",
+    "functions": [
+      {
+        "name": "require_json",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
   }
 }

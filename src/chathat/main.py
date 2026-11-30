@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from chathat.auth.routes.sessions import credentials_router as auth_credentials_router
+from chathat.auth.routes.sessions import router as auth_router
 from chathat.core.application.lifespan import lifespan
 from chathat.core.application.state import AppState
 from chathat.core.database.sessions import create_database
@@ -20,4 +22,6 @@ def create_app(*, config: Config | None = None) -> FastAPI:
         database=database,
     )
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(auth_credentials_router)
     return app
