@@ -32,7 +32,23 @@ The existing navigation index entries matched the test package markers and decla
 
 ## P02-I02 · Email/password authentication
 
+Verified on 2026-12-01 against the working tree based on `2215a9a`. The implementation uses Argon2id, opaque cookie tokens with database-stored digests, an eight-hour expiration, and session-bound CSRF checks. The registration validator uses a six-character minimum, which differs from the walkthrough's proposed 15 characters.
+
+The initial isolated PostgreSQL smoke check passed registration, login, protected dashboard access, logout, cookie flags, and CSRF rejection. Alembic reported no pending operations and downgraded to `0002_organization_accounts` on the disposable database. Initial closeout was held because concurrent duplicate registrations could return an unhandled error.
+
+Registration now uses PostgreSQL `ON CONFLICT DO NOTHING` on the unique email. The concurrent regression observed one HTTP 201 and one HTTP 409, with one organization, one account, and one session persisted. Assistant-run `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v` reported 68 passed and 50 warnings in 5.60s. Container Ruff and mypy also passed.
+
+P02-T02 is complete. P02-I03, Google OAuth and account linking, is next.
+
 ## P02-T02 · Email/password authentication tests
+
+Verified on 2026-12-01 against the working tree based on `2215a9a`, using assistant-run evidence from the implementation turn. Each case migrated a disposable PostgreSQL database on `test-db`. The HTTPS TestClient exercised secure cookie attributes, valid and invalid credentials, unauthorized access, CSRF checks, login rotation, logout revocation, and database-enforced session expiry.
+
+- `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v src/chathat/auth/tests/routes/test_sessions.py` reported 9 passed and 9 warnings in 2.03s.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v` reported 67 passed and 49 deprecation warnings in 5.57s.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api ruff check src/chathat/auth/tests` passed. Navigation index paths and test declarations passed validation.
+
+The concurrent duplicate-email registration failure was open when these tests were first verified. It was subsequently fixed and covered by the regression recorded under [P02-I02](#p02-i02--emailpassword-authentication).
 
 ## P02-I03 · Google OAuth and account linking
 

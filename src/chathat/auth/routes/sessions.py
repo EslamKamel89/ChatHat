@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.params import Depends
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col, select
 from starlette.types import Message
 
@@ -106,24 +107,25 @@ async def register(
     secure = state.config.environment != "development"
     previous_token = read_token(request, secure)
     async with session.begin():
-        existing_user = await session.exec(select(User).where(col(User.email) == email))
-        if existing_user.one_or_none() is not None:
-            raise HTTPException(status_code=409, detail="Account already exists")
         organization = Organization(name=registration.organization_name)
         session.add(organization)
         await session.flush()
         assert organization.id is not None
         organization_id = organization.id
-        user = User(
-            organization_id=organization_id,
-            email=email,
-            password_hash=encoded,
-            is_owner=True,
+        result = await session.exec(
+            insert(User)
+            .values(
+                organization_id=organization_id,
+                email=email,
+                password_hash=encoded,
+                is_owner=True,
+            )
+            .on_conflict_do_nothing(index_elements=[col(User.email)])
+            .returning(col(User.id))
         )
-        session.add(user)
-        await session.flush()
-        assert user.id is not None
-        user_id = user.id
+        user_id = result.scalar_one_or_none()
+        if user_id is None:
+            raise HTTPException(status_code=409, detail="Account already exists")
         if previous_token is not None:
             await revoke_session(session, previous_token)
         token = issue_session(session, user_id)

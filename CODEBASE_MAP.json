@@ -551,12 +551,12 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory resolving configuration, optionally creating lazy database resources, and wiring debug mode, lifespan, and health routing.",
+    "summary": "Application factory resolving configuration, creating optional database resources, and registering the lifespan, health, and authentication routes.",
     "namespace": "chathat.main",
     "functions": [
       {
         "name": "create_app",
-        "summary": "Resolves Config, constructs an optional Database, stores AppState, and registers the core lifespan and health router.",
+        "summary": "Resolves Config, constructs an optional Database, stores AppState, and registers health and authentication routers.",
         "returns": "FastAPI",
         "parameters": [
           {
@@ -576,7 +576,7 @@
     "summary": "Alembic migration paths, revision-generation options, and console logging configuration without a populated database URL."
   },
   "migrations/env.py": {
-    "summary": "Async Alembic environment registering account and organization models with shared SQLModel metadata, validating database URLs and supporting supplied or unpooled migration connections.",
+    "summary": "Async Alembic environment registering account, session, and organization models with shared SQLModel metadata, validating database URLs and supporting supplied or unpooled migration connections.",
     "namespace": "migrations.env",
     "functions": [
       {
@@ -1089,6 +1089,11 @@
             "default": "Field(max_length=320, unique=True)"
           },
           {
+            "name": "password_hash",
+            "type": "str | None",
+            "default": "Field(default=None, max_length=255, exclude=True, repr=False)"
+          },
+          {
             "name": "is_owner",
             "type": "bool",
             "default": "Field(default=False)"
@@ -1379,7 +1384,7 @@
     ]
   },
   "src/chathat/auth/routes/sessions.py": {
-    "summary": "Registers authentication and dashboard routes and bounds credential request bodies before JSON parsing.",
+    "summary": "Registers authentication and dashboard routes, bounds credential request bodies, and resolves concurrent duplicate signups through PostgreSQL's email uniqueness constraint.",
     "namespace": "chathat.auth.routes.sessions",
     "functions": [
       {
@@ -1507,17 +1512,6 @@
         "kind": "class",
         "bases": [
           "APIRoute"
-        ],
-        "methods": [
-          {
-            "name": "get_route_handler",
-            "parameters": [
-              {
-                "name": "self"
-              }
-            ],
-            "returns": "Callable[[Request], Coroutine[Any, Any, Response]]"
-          }
         ]
       }
     ]
@@ -1534,6 +1528,547 @@
             "type": "Request"
           }
         ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/auth/tests/__init__.py": {
+    "summary": "Marks the authentication feature test package.",
+    "namespace": "chathat.auth.tests"
+  },
+  "src/chathat/auth/tests/routes/__init__.py": {
+    "summary": "Marks the authentication route test package.",
+    "namespace": "chathat.auth.tests.routes"
+  },
+  "src/chathat/auth/tests/routes/test_sessions.py": {
+    "summary": "Exercises password authentication, session cookies, CSRF, revocation, and expiry through the API with disposable PostgreSQL databases.",
+    "namespace": "chathat.auth.tests.routes.test_sessions",
+    "functions": [
+      {
+        "name": "migrated_url",
+        "returns": "Iterator[URL]",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
+        "name": "client",
+        "parameters": [
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "Iterator[TestClient]",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
+        "name": "test_register_and_login_issue_protected_session",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_invalid_credentials_return_generic_error",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "credentials",
+            "type": "dict[str, str]"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
+      },
+      {
+        "name": "test_protected_routes_require_a_session",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "method",
+            "type": "str"
+          },
+          {
+            "name": "path",
+            "type": "str"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
+      },
+      {
+        "name": "test_credential_posts_require_request_header",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "path",
+            "type": "str"
+          },
+          {
+            "name": "body",
+            "type": "dict[str, str]"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
+      },
+      {
+        "name": "test_logout_requires_csrf_and_revokes_session",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_expired_session_is_rejected_with_cookie_still_present",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_concurrent_registration_keeps_only_one_account",
+        "summary": "Checks that concurrent duplicate signups create one organization, account, and session.",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/auth/models/session.py": {
+    "summary": "Stores digested dashboard session tokens, account references, expiration, and timestamps.",
+    "namespace": "chathat.auth.models.session",
+    "classes": [
+      {
+        "name": "AuthSession",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "token_digest",
+            "type": "str",
+            "default": "Field(primary_key=True, max_length=64)"
+          },
+          {
+            "name": "user_id",
+            "type": "int",
+            "default": "Field(foreign_key='users.id', ondelete='CASCADE', nullable=False, index=True)"
+          },
+          {
+            "name": "expires_at",
+            "type": "datetime",
+            "default": "Field(sa_type=DateTime(timezone=True), nullable=False)"
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "default": "created_at_field()"
+          },
+          {
+            "name": "updated_at",
+            "type": "datetime",
+            "default": "updated_at_field()"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/auth/schemas/sessions.py": {
+    "summary": "Defines credential, owner registration, and authenticated identity response schemas.",
+    "namespace": "chathat.auth.schemas.sessions",
+    "classes": [
+      {
+        "name": "Credentials",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "email",
+            "type": "EmailStr"
+          },
+          {
+            "name": "password",
+            "type": "SecretStr"
+          }
+        ],
+        "methods": [
+          {
+            "name": "check_password_size",
+            "parameters": [
+              {
+                "name": "cls"
+              },
+              {
+                "name": "value",
+                "type": "SecretStr"
+              }
+            ],
+            "decorators": [
+              "field_validator('password')",
+              "classmethod"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Registration",
+        "kind": "class",
+        "bases": [
+          "Credentials"
+        ],
+        "properties": [
+          {
+            "name": "organization_name",
+            "type": "str",
+            "default": "Field(min_length=1, max_length=200)"
+          }
+        ],
+        "methods": [
+          {
+            "name": "trim_name",
+            "parameters": [
+              {
+                "name": "cls"
+              },
+              {
+                "name": "value",
+                "type": "object"
+              }
+            ],
+            "returns": "object",
+            "decorators": [
+              "field_validator('organization_name', mode='before')",
+              "classmethod"
+            ]
+          },
+          {
+            "name": "check_new_password",
+            "parameters": [
+              {
+                "name": "cls"
+              },
+              {
+                "name": "value",
+                "type": "SecretStr"
+              }
+            ],
+            "decorators": [
+              "field_validator('password')",
+              "classmethod"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "SignedIn",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "user_id",
+            "type": "int"
+          },
+          {
+            "name": "organization_id",
+            "type": "int"
+          },
+          {
+            "name": "email",
+            "type": "EmailStr"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool"
+          },
+          {
+            "name": "csrf_token",
+            "type": "str"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/auth/services/authentication.py": {
+    "summary": "Hashes and verifies passwords, derives session and CSRF digests, and issues and revokes database sessions.",
+    "namespace": "chathat.auth.services.authentication",
+    "functions": [
+      {
+        "name": "hash_password",
+        "async": true,
+        "parameters": [
+          {
+            "name": "password",
+            "type": "str"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "verify_hash",
+        "parameters": [
+          {
+            "name": "encoded",
+            "type": "str"
+          },
+          {
+            "name": "password",
+            "type": "str"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "verify_password",
+        "async": true,
+        "parameters": [
+          {
+            "name": "encoded",
+            "type": "str | None"
+          },
+          {
+            "name": "password",
+            "type": "str"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "session_digest",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "str"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "csrf_token",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "str"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "issue_session",
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "user_id",
+            "type": "int"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "revoke_session",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "token",
+            "type": "str"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/auth/dependencies/identity.py": {
+    "summary": "Resolves dashboard identity from a current cookie-backed database session.",
+    "namespace": "chathat.auth.dependencies.identity",
+    "functions": [
+      {
+        "name": "cookie_name",
+        "parameters": [
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "read_token",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "str | None"
+      },
+      {
+        "name": "require_identity",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ]
+      }
+    ],
+    "classes": [
+      {
+        "name": "Identity",
+        "kind": "class",
+        "decorators": [
+          "dataclass(frozen=True, slots=True, kw_only=True)"
+        ],
+        "properties": [
+          {
+            "name": "user_id",
+            "type": "int"
+          },
+          {
+            "name": "organization_id",
+            "type": "int"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool"
+          },
+          {
+            "name": "token",
+            "type": "str"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/auth/dependencies/request.py": {
+    "summary": "Requires the credential request header and validates session-bound CSRF tokens.",
+    "namespace": "chathat.auth.dependencies.request",
+    "functions": [
+      {
+        "name": "require_auth_request_header",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "require_csrf",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          }
+        ],
+        "returns": "Identity"
+      }
+    ]
+  },
+  "migrations/versions/0003_password_sessions_add_password_hashes_and_dashboard_.py": {
+    "summary": "Adds nullable account password hashes and the revocable dashboard session table.",
+    "namespace": "migrations.versions.0003_password_sessions_add_password_hashes_and_dashboard_",
+    "properties": [
+      {
+        "name": "revision",
+        "type": "str",
+        "default": "'0003_password_sessions'"
+      },
+      {
+        "name": "down_revision",
+        "type": "Union[str, None]",
+        "default": "'0002_organization_accounts'"
+      },
+      {
+        "name": "branch_labels",
+        "type": "Union[str, Sequence[str], None]",
+        "default": "None"
+      },
+      {
+        "name": "depends_on",
+        "type": "Union[str, Sequence[str], None]",
+        "default": "None"
+      }
+    ],
+    "functions": [
+      {
+        "name": "upgrade",
+        "returns": "None"
+      },
+      {
+        "name": "downgrade",
         "returns": "None"
       }
     ]
