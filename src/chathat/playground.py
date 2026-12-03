@@ -5,27 +5,30 @@ docker compose -f compose.yaml -f compose.dev.yaml exec api python src/chathat/p
 
 """
 
+import time
 from typing import TypeVar
 
 import anyio
+from anyio import CapacityLimiter, to_thread
 
-from chathat.auth.schemas.sessions import Credentials, Registration
+
+def slow_work(name: str) -> str:
+    print(f"Starting work: {name}")
+    time.sleep(2)
+    print(f"Finished work: {name}")
+    return name
 
 
 async def main():
-    T = TypeVar("T", bound=Credentials)
+    limiter = CapacityLimiter(1)
 
-    def parse(schema: type[T], data: dict[str, str]) -> T:
-        return schema.model_validate(data)
+    async def run(name: str):
+        result = await to_thread.run_sync(slow_work, name, limiter=limiter)
+        print(f"Got {result}")
 
-    data = {
-        "email": "owner@example.com",
-        "password": "fictional North Studio password",
-    }
-    login = parse(Credentials, data)
-    signup = parse(Registration, {**data, "organization_name": "North Studio"})
-    print(type(login).__name__, login.email)
-    print(type(signup).__name__, signup.organization_name)
+    async with anyio.create_task_group() as tasks:
+        tasks.start_soon(run, "A")
+        tasks.start_soon(run, "B")
 
 
 if __name__ == "__main__":

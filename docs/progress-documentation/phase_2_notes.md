@@ -52,6 +52,12 @@ The concurrent duplicate-email registration failure was open when these tests we
 
 ## P02-I03 · Google OAuth and account linking
 
+**2026-12-03 · Library decision.** Use Authlib's FastAPI/Starlette integration for Google's OpenID Connect authorization-code flow. Request `openid email` and add `profile` only if the lesson uses profile claims. Use S256 PKCE and short-lived OAuth state. If using Starlette's signed session cookie for temporary flow data, keep provider tokens and application identity outside that cookie. Reuse ChatHat's PostgreSQL-backed dashboard session after resolving the local account. [Authlib FastAPI integration](https://docs.authlib.org/en/stable/oauth2/client/web/fastapi.html) · [Authlib web client guide](https://docs.authlib.org/en/latest/oauth2/client/web/) · [Starlette SessionMiddleware](https://starlette.dev/middleware/#sessionmiddleware)
+
+When implementing, check the locked Authlib release's async transport requirements. The official guide documents `httpx2`, which ChatHat currently declares in its dev group. Declare the required transport at runtime and include `itsdangerous` if using Starlette's `SessionMiddleware`. [Authlib installation](https://docs.authlib.org/en/stable/basic/install.html)
+
+Before implementation, confirm how a previously linked Google subject signs in, what proof is required to link a matching local account, and how a first-time Google user receives an organization. Use Google's `sub` as the stable provider identity. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+
 ## P02-T03 · Google OAuth and account linking tests
 
 ## P02-I04 · Custom RBAC and tenant-scoped policies

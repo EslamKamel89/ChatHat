@@ -71,9 +71,6 @@ class CredentialRoute(APIRoute):
 credentials_router = APIRouter(route_class=CredentialRoute)
 
 
-CredentialBody = TypeVar("CredentialBody", bound=Credentials)
-
-
 def set_session_cookie(response: Response, token: str, secure: bool) -> None:
     response.headers["Cache-Control"] = "no-store"
     response.set_cookie(

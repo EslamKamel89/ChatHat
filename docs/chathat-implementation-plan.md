@@ -1,7 +1,7 @@
 # ChatHat — Implementation Curriculum and Phase Plan
 
 > **Status:** Proposed implementation curriculum; implementation progress is tracked separately.  
-> **Baseline** `docs/chathat-spec.md` v0.4.1, including TECH-014, Q001–Q061, and INFRA-001–INFRA-006.\
+> **Baseline** `docs/chathat-spec.md` v0.4.4, including TECH-014–TECH-015, Q001–Q061, and INFRA-001–INFRA-006.\
 > **Repository:** https://github.com/EslamKamel89/ChatHat  
 > **Created:** 2026-11-08  
 > **Repository inspection:** On 2026-11-08, the repository contained documentation including `docs/chathat-spec.md` and `docs/chathat-implementation-plan.md`; no application code was present in the inspected tree.
@@ -138,11 +138,11 @@ Test authentication, invalid credentials, cookie flags, CSRF, session expiry and
 
 ### P02-I03 — Implement: Google OAuth and account linking
 
-Integrate OAuth state/nonce validation, verified identity matching, linking policy and organization assignment.
+Use Authlib's FastAPI/Starlette client for Google OpenID Connect discovery, authorization redirects, authorization-code exchange, and ID-token validation. Use short-lived state and nonce, enable S256 PKCE, and verify how the chosen state storage expires and consumes a flow. Register the exact public callback URL with Google. Resolve verified provider identity by `sub`, apply the agreed linking and organization assignment policy, and issue a ChatHat dashboard session after successful account resolution.
 
 ### P02-T03 — Test: Google OAuth and account linking
 
-Test OAuth callback with stubbed identity provider, state mismatch, account collisions and replay.
+Stub Google's provider endpoints while exercising Authlib's callback path. Cover successful sign-in, invalid state and nonce, callback replay, and account collisions, including that a matching email alone grants no access to an existing tenant.
 
 ### P02-I04 — Implement: Custom RBAC and tenant-scoped policies
 
@@ -625,3 +625,4 @@ Run all pytest suites, Playwright browser tests, retrieval-quality evaluations, 
 | 2026-11-08 | 1.1 | Regenerated from latest GitHub specification: Docker Compose for development and production, dedicated Nginx service, containerized pytest/Alembic, production TLS/SSE, backup and deployment tests. Expanded to 106 alternating lessons. |
 | 2026-11-11 | 1.2 | Added P01-I07 and P01-T07 before Docker setup to adopt TECH-014. The curriculum now has 108 lessons. |
 | 2026-11-22 | 1.3 | Align feature test ownership and lesson paths with responsibility subpackages under each feature's tests directory; preserve the standard container pytest trigger. |
+| 2026-12-03 | 1.4 | Specify Authlib for P02-I03 and exercise its callback path against a stubbed Google provider in P02-T03. |

@@ -1,8 +1,8 @@
 # ChatHat — Product Requirements Specification
 
-> **Document version** 0.4.3\
+> **Document version** 0.4.4\
 > **Status** Draft with decisions Q001–Q061 and feature-based source organization incorporated\
-> **Last updated** 2026-11-22\
+> **Last updated** 2026-12-03\
 > **Repository (code SSOT):** https://github.com/EslamKamel89/ChatHat  
 > **Document role:** Product and behavioral requirements; not evidence that features are implemented.
 
@@ -130,6 +130,8 @@ If specification and code disagree, report the discrepancy rather than silently 
 
 **TECH-014 [CONFIRMED, P0]** Organize ChatHat's FastAPI source by feature. Each feature owns its code and pytest tests in a single package under `src/chathat/`.
 
+**TECH-015 [CONFIRMED, P0]** Use Authlib's FastAPI/Starlette client for Google's OpenID Connect authorization-code flow. ChatHat resolves the local account and organization after provider validation and issues its own PostgreSQL-backed dashboard session. [Authlib FastAPI integration](https://docs.authlib.org/en/stable/oauth2/client/web/fastapi.html)
+
 ### 2.1 Engineering principles
 
 - Preserve explicit boundaries between HTTP/API, business services, persistence, AI orchestration, background tasks, and third-party providers.
@@ -207,7 +209,7 @@ Apply the same convention to core by placing the health router in `core/routes/h
 
 **AUTH-005 [CONFIRMED, P0]** Tenant isolation applies to relational queries and vector retrieval, including organization and chatbot/knowledge-base membership filters (Q056–Q057).
 
-**AUTH-006 [CONFIRMED, P0]** Support email/password and Google OAuth; verification, recovery and account-linking policies remain OPEN.
+**AUTH-006 [CONFIRMED, P0]** Support email/password and Google OpenID Connect using Authlib (TECH-015). Use Google's stable subject claim (`sub`) as the provider identity. An email match alone grants no access to an existing account or organization. Verification, recovery, account-linking, and first-time Google account provisioning policies remain OPEN.
 
 **AUTH-007 [CONFIRMED, P0]** Organization owners invite users and assign custom roles; chatbot management permission grants access to conversation transcripts and traces. Scope across chatbots remains OPEN.
 
@@ -778,6 +780,7 @@ The following are not confirmed MVP commitments:
 | 2026-11-14 | Feature responsibility subpackages | CONFIRMED | Approved routes, schemas, models, services, dependencies, and feature tests. |
 | 2026-11-22 | Responsibility-based test subpackages | CONFIRMED | Mirror feature responsibilities inside `tests/`; keep infrastructure tests grouped under core. |
 | 2026-11-11 | Feature-based source organization (TECH-014)       | CONFIRMED | Each feature owns its code and pytest suite.        |
+| 2026-12-03 | Authlib for Google OpenID Connect (TECH-015) | CONFIRMED | ChatHat retains ownership of account resolution and dashboard sessions. |
 
 ---
 
@@ -918,6 +921,7 @@ This register uses the **interactive Q&A numbering**, which differs from the ori
 
 | Date       | Version | Change                                                                                                                                                                         |
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-03 | 0.4.4 | Record Authlib as the Google OpenID Connect client and clarify the provider identity and local session boundary. |
 | 2026-11-22 | 0.4.3 | Require responsibility-based test subpackages within each feature; align authentication examples and preserve the standard container pytest trigger. |
 | 2026-11-17 | 0.4.2 | Require directory-only core and feature roots with `__init__.py` as the sole file exception; align lifespan and settings locations with responsibility subdirectories. |
 | 2026-11-08 | 0.2.0   | Reconciled confirmed interactive decisions Q001–Q055 across requirement definitions, memory lifecycle, deferred features and decision register.                                |
