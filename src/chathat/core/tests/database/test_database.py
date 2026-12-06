@@ -290,6 +290,10 @@ def test_request_sessions_and_lifespan_cleanup(
             debug=False,
             secret_key=None,
             database_url=SecretStr(prepared_url.render_as_string(hide_password=False)),
+            google_client_id="",
+            google_client_secret=SecretStr(""),
+            google_redirect_uri="",
+            google_oauth_cookie_key=SecretStr(""),
         )
     )
     database = get_app_state(app).database
@@ -349,6 +353,10 @@ def test_database_dependency_returns_503_without_resources() -> None:
             debug=False,
             secret_key=None,
             database_url=None,
+            google_client_id="",
+            google_client_secret=SecretStr(""),
+            google_redirect_uri="",
+            google_oauth_cookie_key=SecretStr(""),
         )
     )
 

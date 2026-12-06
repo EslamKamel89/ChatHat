@@ -35,7 +35,10 @@ def test_development_compose_contract(compose_files: tuple[dict, dict]) -> None:
     assert development["services"]["nginx"]["ports"] == [
         "127.0.0.1:${CHATHAT_DEV_PORT:-8000}:80"
     ]
-    assert dev_api["volumes"] == ["./src:/app/src:ro"]
+    assert sorted(dev_api["volumes"]) == [
+        "./migrations:/app/migrations",
+        "./src:/app/src:ro",
+    ]
 
     health_command = api["healthcheck"]["test"]
     assert health_command[:3] == ["CMD", "python", "-c"]

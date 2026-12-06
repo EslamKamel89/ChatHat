@@ -1,4 +1,5 @@
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,6 +24,12 @@ class Config(BaseSettings):
     secret_key: SecretStr | None = Field(default=None, exclude=True)
     database_url: SecretStr | None = Field(default=None, exclude=True)
 
+    # Google OAuth Settings
+    google_client_id: str = ""
+    google_client_secret: SecretStr = Field(default=SecretStr(""), exclude=True)
+    google_redirect_uri: str = ""
+    google_oauth_cookie_key: SecretStr = Field(default=SecretStr(""), exclude=True)
+
     @model_validator(mode="after")
     def check_environment(self) -> Self:
         if self.environment == "production":
@@ -36,6 +43,35 @@ class Config(BaseSettings):
                 raise ValueError(
                     "Production requires a secret key of at least 32 characters"
                 )
+        google_settings = (
+            self.google_client_id,
+            self.google_client_secret.get_secret_value(),
+            self.google_redirect_uri,
+            self.google_oauth_cookie_key.get_secret_value(),
+        )
+        if any(google_settings):
+            if not all(google_settings):
+                raise ValueError("Google sign-in requires all four settings")
+            if len(self.google_oauth_cookie_key.get_secret_value()) < 32:
+                raise ValueError(
+                    "Google OAuth cookie key must have at least 32 characters"
+                )
+            uri = urlsplit(self.google_redirect_uri)
+            local_http = (
+                self.environment == "development"
+                and uri.scheme == "http"
+                and uri.hostname in {"localhost", "127.0.0.1", "::1"}
+            )
+            if (
+                not uri.hostname
+                or (uri.scheme != "https" and not local_http)
+                or uri.username is not None
+                or uri.password is not None
+                or uri.query
+                or uri.fragment
+                or uri.path != "/auth/google/callback"
+            ):
+                raise ValueError("Google redirect URI must point to the OAuth callback")
         return self
 
     @field_validator("database_url")

@@ -4,6 +4,10 @@ services:
       CHATHAT_ENVIRONMENT: development
       CHATHAT_DEBUG: "${CHATHAT_DEBUG:-false}"
       CHATHAT_DATABASE_URL: "postgresql+asyncpg://chathat:${CHATHAT_DB_PASSWORD:?Set CHATHAT_DB_PASSWORD in .env}@db:5432/chathat"
+      CHATHAT_GOOGLE_CLIENT_ID: "${CHATHAT_GOOGLE_CLIENT_ID:-}"
+      CHATHAT_GOOGLE_CLIENT_SECRET: "${CHATHAT_GOOGLE_CLIENT_SECRET:-}"
+      CHATHAT_GOOGLE_REDIRECT_URI: "${CHATHAT_GOOGLE_REDIRECT_URI:-}"
+      CHATHAT_GOOGLE_OAUTH_COOKIE_KEY: "${CHATHAT_GOOGLE_OAUTH_COOKIE_KEY:-}"
     command:
       - uvicorn
       - chathat.main:create_app
@@ -22,6 +26,7 @@ services:
       - /app/src
     volumes:
       - ./src:/app/src:ro
+      - ./migrations:/app/migrations
     depends_on:
       test-db:
         condition: service_healthy

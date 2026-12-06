@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from chathat.auth.routes.oauth import install_google_oauth
 from chathat.auth.routes.sessions import credentials_router as auth_credentials_router
 from chathat.auth.routes.sessions import router as auth_router
 from chathat.core.application.lifespan import lifespan
@@ -24,4 +25,5 @@ def create_app(*, config: Config | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(auth_credentials_router)
+    install_google_oauth(app, resolved_config)
     return app

@@ -43,6 +43,10 @@ def client(migrated_url: URL) -> Iterator[TestClient]:
     config = Config(
         environment="test",
         database_url=SecretStr(migrated_url.render_as_string(hide_password=False)),
+        google_client_id="",
+        google_client_secret=SecretStr(""),
+        google_redirect_uri="",
+        google_oauth_cookie_key=SecretStr(""),
     )
     with TestClient(create_app(config=config), base_url="https://chathat.example") as browser:
         yield browser

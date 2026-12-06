@@ -8,9 +8,8 @@ docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v
 docker compose -f compose.yaml -f compose.dev.yaml down
 
 # command for creating migration 
-docker compose -f compose.yaml -f compose.dev.yaml run --rm --no-deps \
-  -v "$PWD/migrations:/app/migrations" \
-  api python -m alembic revision \
+docker compose -f compose.yaml -f compose.dev.yaml exec api \
+  python -m alembic revision \
   --rev-id 0001_pgvector \
   -m "enable pgvector"
 
@@ -19,9 +18,7 @@ docker compose -f compose.yaml -f compose.dev.yaml exec api \
   python -m alembic upgrade head
 
 # command for creating migration using auto generation
-docker compose -f compose.yaml -f compose.dev.yaml run --rm \
-  --user "$(id -u):$(id -g)" \
-  --volume "$PWD/migrations:/app/migrations" \
-  api python -m alembic revision --autogenerate \
+docker compose -f compose.yaml -f compose.dev.yaml exec api \
+  python -m alembic revision --autogenerate \
   --rev-id 0002_organization_accounts \
   -m "Create organizations, users, and invitations"

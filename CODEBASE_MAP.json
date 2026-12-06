@@ -3,7 +3,7 @@
     "summary": "Excludes local dependencies, secrets, caches, and runtime data from Docker build contexts."
   },
   ".env.example": {
-    "summary": "Development HTTP/debug and pgAdmin settings with empty database and pgAdmin password placeholders."
+    "summary": "Example development environment variables for database, pgAdmin, and optional Google sign-in."
   },
   ".github/workflows/ci.yml": {
     "summary": "Validates and starts the CI Compose stack, checks Nginx, runs lint, type checks and pytest, uploads diagnostics, and tears down the stack."
@@ -18,13 +18,13 @@
     "summary": "Project overview, documentation links, and containerized setup, migration, static check, test, and service commands."
   },
   "commands.txt": {
-    "summary": "Development Compose startup, containerized pytest, shutdown, Alembic revision creation with and without autogeneration, and upgrade commands."
+    "summary": "Development Compose commands for startup, testing, shutdown, and Alembic migration management."
   },
   "compose.ci.yaml": {
     "summary": "Clears the development API source bind mount so CI exercises source packaged in the image."
   },
   "compose.dev.yaml": {
-    "summary": "Development API settings, reload and source mount, restartable marked test PostgreSQL service, and loopback Nginx and pgAdmin interfaces."
+    "summary": "Development Compose overrides for Nginx, reloadable API source, mounted migrations, optional Google sign-in, pgAdmin, and isolated test PostgreSQL."
   },
   "compose.yaml": {
     "summary": "API, Nginx, and PostgreSQL/pgvector services with readiness dependencies, health checks, persistent database storage, proxy assets, and network addressing."
@@ -212,6 +212,26 @@
             "name": "database_url",
             "type": "SecretStr | None",
             "default": "Field(default=None, exclude=True)"
+          },
+          {
+            "name": "google_client_id",
+            "type": "str",
+            "default": "''"
+          },
+          {
+            "name": "google_client_secret",
+            "type": "SecretStr",
+            "default": "Field(default=SecretStr(''), exclude=True)"
+          },
+          {
+            "name": "google_redirect_uri",
+            "type": "str",
+            "default": "''"
+          },
+          {
+            "name": "google_oauth_cookie_key",
+            "type": "SecretStr",
+            "default": "Field(default=SecretStr(''), exclude=True)"
           }
         ],
         "methods": [
@@ -551,12 +571,12 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory resolving configuration, creating optional database resources, and registering the lifespan, health, and authentication routes.",
+    "summary": "Application factory wiring database resources, health, password authentication, and optional Google sign-in.",
     "namespace": "chathat.main",
     "functions": [
       {
         "name": "create_app",
-        "summary": "Resolves Config, constructs an optional Database, stores AppState, and registers health and authentication routers.",
+        "summary": "Builds application state and registers health, password authentication, and optional Google OAuth routes.",
         "returns": "FastAPI",
         "parameters": [
           {
@@ -576,7 +596,7 @@
     "summary": "Alembic migration paths, revision-generation options, and console logging configuration without a populated database URL."
   },
   "migrations/env.py": {
-    "summary": "Async Alembic environment registering account, session, and organization models with shared SQLModel metadata, validating database URLs and supporting supplied or unpooled migration connections.",
+    "summary": "Runs Alembic with shared account, Google flow, session, and organization metadata and validated database URLs.",
     "namespace": "migrations.env",
     "functions": [
       {
@@ -1112,6 +1132,11 @@
             "name": "organization",
             "type": "Organization",
             "default": "Relationship()"
+          },
+          {
+            "name": "google_sub",
+            "type": "str | None",
+            "default": "Field(default=None, max_length=255, unique=True)"
           }
         ]
       }
@@ -2050,6 +2075,155 @@
         "name": "down_revision",
         "type": "Union[str, None]",
         "default": "'0002_organization_accounts'"
+      },
+      {
+        "name": "branch_labels",
+        "type": "Union[str, Sequence[str], None]",
+        "default": "None"
+      },
+      {
+        "name": "depends_on",
+        "type": "Union[str, Sequence[str], None]",
+        "default": "None"
+      }
+    ],
+    "functions": [
+      {
+        "name": "upgrade",
+        "returns": "None"
+      },
+      {
+        "name": "downgrade",
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/auth/routes/oauth.py": {
+    "summary": "Installs Google sign-in and linking routes with Authlib, expiring one-time flow state, and ChatHat sessions.",
+    "namespace": "chathat.auth.routes.oauth",
+    "functions": [
+      {
+        "name": "install_google_oauth",
+        "parameters": [
+          {
+            "name": "app",
+            "type": "FastAPI"
+          },
+          {
+            "name": "config",
+            "type": "Config"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/auth/services/google_accounts.py": {
+    "summary": "Resolves Google subjects to local accounts and links verified Google identities within database transactions.",
+    "namespace": "chathat.auth.services.google_accounts",
+    "functions": [
+      {
+        "name": "resolve_google_account",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "subject",
+            "type": "str",
+            "kind": "keyword_only"
+          },
+          {
+            "name": "email",
+            "type": "str",
+            "kind": "keyword_only"
+          },
+          {
+            "name": "organization_name",
+            "type": "str",
+            "kind": "keyword_only"
+          }
+        ],
+        "returns": "int"
+      },
+      {
+        "name": "link_google_account",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "user_id",
+            "type": "int",
+            "kind": "keyword_only"
+          },
+          {
+            "name": "subject",
+            "type": "str",
+            "kind": "keyword_only"
+          },
+          {
+            "name": "email",
+            "type": "str",
+            "kind": "keyword_only"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/auth/models/google_flow.py": {
+    "summary": "Stores hashed Google OAuth state, expiration, and provisioning or link-session context.",
+    "namespace": "chathat.auth.models.google_flow",
+    "classes": [
+      {
+        "name": "GoogleFlow",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "state_digest",
+            "type": "str",
+            "default": "Field(primary_key=True, max_length=64)"
+          },
+          {
+            "name": "expires_at",
+            "type": "datetime",
+            "default": "Field(sa_type=DateTime(timezone=True), index=True)"
+          },
+          {
+            "name": "organization_name",
+            "type": "str | None",
+            "default": "Field(default=None, max_length=200)"
+          },
+          {
+            "name": "link_session_digest",
+            "type": "str | None",
+            "default": "Field(default=None, max_length=64)"
+          }
+        ]
+      }
+    ]
+  },
+  "migrations/versions/0004_google_oidc.py": {
+    "summary": "Adds the unique Google subject and expiring OAuth flow table.",
+    "namespace": "migrations.versions.0004_google_oidc",
+    "properties": [
+      {
+        "name": "revision",
+        "type": "str",
+        "default": "'0004_google_oidc'"
+      },
+      {
+        "name": "down_revision",
+        "type": "Union[str, None]",
+        "default": "'0003_password_sessions'"
       },
       {
         "name": "branch_labels",

@@ -32,6 +32,7 @@ class User(SQLModel, table=True):
         exclude=True,
         repr=False,
     )
+    google_sub: str | None = Field(default=None, max_length=255, unique=True)
     is_owner: bool = Field(default=False)
     created_at: datetime | None = created_at_field()
     updated_at: datetime | None = updated_at_field()

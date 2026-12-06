@@ -58,6 +58,14 @@ When implementing, check the locked Authlib release's async transport requiremen
 
 Before implementation, confirm how a previously linked Google subject signs in, what proof is required to link a matching local account, and how a first-time Google user receives an organization. Use Google's `sub` as the stable provider identity. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 
+**Verified 2026-12-06.** Google sign-in resolves a linked subject to its local account. A new verified email can provision an organization and owner. An existing email requires explicit linking from the same live ChatHat session with CSRF protection. The callback consumes its expiring flow row before token exchange, and ChatHat issues its existing dashboard cookie after account resolution.
+
+- The assistant-run Authlib smoke check used stubbed discovery, token, and signing-key endpoints with disposable PostgreSQL. It verified S256 PKCE, state and nonce rejection, replay rejection with the saved flow cookie, new owner provisioning, subject-based return sign-in, email collision rejection, and explicit linking. Alembic reported no new upgrade operations. The smoke covered the local provider integration and did not use live Google credentials.
+- After the mypy fixes, `docker compose -f compose.yaml -f compose.dev.yaml exec -T api mypy` passed with no issues in 31 source files, and `docker compose -f compose.yaml -f compose.dev.yaml exec -T api ruff check src migrations` passed.
+- The post-fix `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v` run reported 68 passed and 50 warnings in 5.97s.
+
+P02-T03 is next and will put the provider-stub coverage in the regular pytest suite.
+
 ## P02-T03 · Google OAuth and account linking tests
 
 ## P02-I04 · Custom RBAC and tenant-scoped policies
