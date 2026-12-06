@@ -2,8 +2,8 @@
 
 > **Source of truth:** [Implementation plan](../chathat-implementation-plan.md#phase-02--organizations-identity-and-authorization), Phase 02.\
 > **Specification:** [ChatHat specification](../chathat-spec.md#3-organizations-authentication-and-authorization), section 3 (Organizations, authentication, and authorization).\
-> **Progress:** 5 / 10 lessons completed (50%).\
-> **Last reviewed:** 2026-11-24.
+> **Progress:** 6 / 10 lessons completed (60%).\
+> **Last reviewed:** 2026-12-06.
 
 ## Lesson progress
 
@@ -16,7 +16,7 @@ Record completed work after verification and link the relevant entry in the [Pha
 | P02-I02 | Implement | Email/password authentication | Completed | 2026-12-01 | [Authentication verification and registration regression](phase_2_notes.md#p02-i02--emailpassword-authentication) | Password auth, revocable sessions, CSRF, and concurrent registration verified. |
 | P02-T02 | Test | Email/password authentication | Completed | 2026-12-01 | [Focused and full pytest results](phase_2_notes.md#p02-t02--emailpassword-authentication-tests) | Auth and session tests passed. |
 | P02-I03 | Implement | Google OAuth and account linking | Completed | 2026-12-06 | [Authlib smoke and regression checks](phase_2_notes.md#p02-i03--google-oauth-and-account-linking) | Verified Google sign-in, explicit linking, and one-time state against a stubbed provider. |
-| P02-T03 | Test | Google OAuth and account linking | Not started | — | — | — |
+| P02-T03 | Test | Google OAuth and account linking | Completed | 2026-12-06 | [Focused and full pytest results](phase_2_notes.md#p02-t03--google-oauth-and-account-linking-tests) | Verified the Authlib callback and account linking with stubbed Google endpoints and isolated PostgreSQL. |
 | P02-I04 | Implement | Custom RBAC and tenant-scoped policies | Not started | — | — | — |
 | P02-T04 | Test | Custom RBAC and tenant-scoped policies | Not started | — | — | — |
 | P02-I05 | Implement | Invitation and dashboard shell | Not started | — | — | — |

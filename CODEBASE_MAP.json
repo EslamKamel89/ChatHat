@@ -2246,5 +2246,259 @@
         "returns": "None"
       }
     ]
+  },
+  "src/chathat/auth/tests/routes/test_oauth.py": {
+    "summary": "Exercises real Authlib callbacks and Google account linking with a stubbed provider and disposable PostgreSQL databases.",
+    "namespace": "chathat.auth.tests.routes.test_oauth",
+    "classes": [
+      {
+        "name": "GoogleStub",
+        "kind": "class",
+        "decorators": [
+          "dataclass"
+        ],
+        "properties": [
+          {
+            "name": "key",
+            "type": "RSAKey"
+          },
+          {
+            "name": "subject",
+            "type": "str",
+            "default": "'google-owner-123'"
+          },
+          {
+            "name": "email",
+            "type": "str",
+            "default": "OWNER_EMAIL"
+          },
+          {
+            "name": "email_verified",
+            "type": "bool",
+            "default": "True"
+          },
+          {
+            "name": "nonce",
+            "type": "str",
+            "default": "''"
+          },
+          {
+            "name": "challenge",
+            "type": "str",
+            "default": "''"
+          },
+          {
+            "name": "exchanges",
+            "type": "int",
+            "default": "0"
+          }
+        ],
+        "methods": [
+          {
+            "name": "respond",
+            "parameters": [
+              {
+                "name": "self"
+              },
+              {
+                "name": "request",
+                "type": "Request"
+              }
+            ],
+            "returns": "Response"
+          }
+        ]
+      }
+    ],
+    "functions": [
+      {
+        "name": "signing_key",
+        "returns": "RSAKey",
+        "decorators": [
+          "pytest.fixture(scope='module')"
+        ]
+      },
+      {
+        "name": "google",
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          },
+          {
+            "name": "signing_key",
+            "type": "RSAKey"
+          }
+        ],
+        "returns": "GoogleStub",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
+        "name": "migrated_url",
+        "returns": "Iterator[URL]",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
+        "name": "client",
+        "parameters": [
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          }
+        ],
+        "returns": "Iterator[TestClient]",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
+        "name": "start_sign_in",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "name",
+            "type": "str",
+            "default": "'North Studio'"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "callback_params",
+        "parameters": [
+          {
+            "name": "location",
+            "type": "str"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          }
+        ],
+        "returns": "dict[str, str]"
+      },
+      {
+        "name": "register_owner",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "dict[str, object]"
+      },
+      {
+        "name": "test_google_provisions_owner_and_signs_in_again_by_subject",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_google_rejects_invalid_callback",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          },
+          {
+            "name": "failure",
+            "type": "str"
+          },
+          {
+            "name": "expected_exchanges",
+            "type": "int"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
+      },
+      {
+        "name": "test_callback_cannot_reuse_consumed_state_with_original_cookie",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_matching_email_requires_explicit_link",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_google_link_requires_original_dashboard_session",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
   }
 }

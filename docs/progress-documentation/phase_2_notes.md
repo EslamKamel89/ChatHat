@@ -68,6 +68,14 @@ P02-T03 is next and will put the provider-stub coverage in the regular pytest su
 
 ## P02-T03 · Google OAuth and account linking tests
 
+Verified on 2026-12-06 against the working tree based on `ae1590a`, using assistant-run results from implementation. The tests stub Google discovery, token, and signing-key requests at the HTTP transport and exercise Authlib against a disposable migrated PostgreSQL database per case. Coverage includes S256 PKCE, owner provisioning, repeat sign-in by subject, invalid or expired state, wrong nonce, unverified email, replay with the original flow cookie, email collisions, and explicit linking bound to the original ChatHat session. Live Google was outside this test scope.
+
+- `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v src/chathat/auth/tests/routes/test_oauth.py` reported 8 passed and 8 warnings in 2.28s.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v` reported 76 passed and 58 warnings in 7.05s.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api ruff check src/chathat/auth/tests/routes/test_oauth.py` passed.
+
+P02-I04, Custom RBAC and tenant-scoped policies, is next.
+
 ## P02-I04 · Custom RBAC and tenant-scoped policies
 
 ## P02-T04 · Custom RBAC and tenant-scoped policies tests
