@@ -71,6 +71,13 @@ Deliver lesson content directly in the discussion. Do not create files containin
 - **Widget:** Cross-origin iframe, domain restrictions, same-tab resumption, serialized turns and SSE completion/reconnection contracts. Nginx must not buffer streaming responses.
 - **Privacy:** Retention, access control and deletion apply to transcripts, checkpoints and traces. Never log secrets or expose another tenant's data.
 
+## Developer debugging
+
+- In implementation lessons and authorized Python application changes, use `pr(value, title="operation.outcome")` from `chathat.core.utils.debug` where it helps trace execution. The helper writes to stderr when `CHATHAT_DEBUG` is enabled and returns the original value. Use a specific title that names the operation and the outcome, branch, or stage.
+- Place diagnostics at meaningful boundaries. Record success after the operation actually succeeds (after commit for a durable write). On an important failure, record a safe reason code or exception class where the failure is handled. For decisions and complex logic, capture the selected branch and the safe state that explains it, such as an item count, retry attempt, or state transition.
+- Keep diagnostics sparse. Prefer one event per meaningful outcome or transition, and summarize loops or batches. Pass only small, explicitly selected fields. Exclude secrets, credentials, tokens, personal data, tenant content, raw payloads, and full objects or exception messages that could contain them.
+- Keep diagnostics independent of application behavior. Avoid side effects or expensive work in arguments, preserve existing error handling, and keep production logging and observability in their existing channels. The helper caches its environment-based debug setting on first use, so restart the process after changing `CHATHAT_DEBUG`.
+
 ## Test and operational safety
 
 - Run pytest and Alembic **inside containers** when those services exist. Commands and Compose service names must be checked against the current repository, not guessed.

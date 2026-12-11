@@ -32,6 +32,7 @@ from chathat.auth.services.authentication import (
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.request import require_json
 from chathat.core.dependencies.state import AppStateDependency
+from chathat.core.utils.debug import pr
 from chathat.organizations.models.organization import Organization
 
 router = APIRouter()
@@ -51,6 +52,10 @@ class CredentialRoute(APIRoute):
                 if message["type"] == "http.request":
                     bytes_received += len(message.get("body", b""))
                     if bytes_received > MAX_CREDENTIAL_BODY_BYTES:
+                        pr(
+                            {"limit_bytes": MAX_CREDENTIAL_BODY_BYTES},
+                            "auth.credentials.oversized",
+                        )
                         raise HTTPException(
                             status_code=413, detail="Request body too large"
                         )
@@ -59,6 +64,7 @@ class CredentialRoute(APIRoute):
             try:
                 return await handler(Request(request.scope, receive=receive_limited))
             except RequestValidationError:
+                pr("Account input failed validation", "auth.credentials.rejected")
                 return JSONResponse(
                     status_code=422,
                     content={"detail": "Invalid account input"},
@@ -99,6 +105,7 @@ async def register(
     state: AppStateDependency,
     session: SessionDependency,
 ) -> SignedIn:
+    pr("Creating organization and owner", "auth.register.started")
     email = registration.email.lower()
     encoded = await hash_password(registration.password.get_secret_value())
     secure = state.config.environment != "development"
@@ -122,11 +129,16 @@ async def register(
         )
         user_id = result.scalar_one_or_none()
         if user_id is None:
+            pr("Account already exists", "auth.register.conflict")
             raise HTTPException(status_code=409, detail="Account already exists")
         if previous_token is not None:
             await revoke_session(session, previous_token)
         token = issue_session(session, user_id)
     set_session_cookie(response, token, secure)
+    pr(
+        {"previous_cookie_present": previous_token is not None},
+        "auth.register.succeeded",
+    )
     return SignedIn(
         user_id=user_id,
         organization_id=organization_id,
@@ -161,12 +173,14 @@ async def login(
     encoded = user.password_hash if user is not None else None
     valid = await verify_password(encoded, credentials.password.get_secret_value())
     if not valid or user is None or user.id is None:
+        pr("Credentials were rejected", "auth.login.rejected")
         raise HTTPException(status_code=401, detail="Invalid email or password")
     async with session.begin():
         if previous_token is not None:
             await revoke_session(session, previous_token)
         token = issue_session(session, user.id)
     set_session_cookie(response, token, secure)
+    pr({"previous_cookie_present": previous_token is not None}, "auth.login.succeeded")
     return SignedIn(
         user_id=user.id,
         organization_id=user.organization_id,
@@ -179,6 +193,7 @@ async def login(
 @router.get("/dashboard")
 async def dashboard(response: Response, identity: IdentityDependency) -> SignedIn:
     response.headers["Cache-Control"] = "no-store"
+    pr("Authenticated session accepted", "auth.dashboard.succeeded")
     return SignedIn(
         user_id=identity.user_id,
         organization_id=identity.organization_id,
@@ -206,4 +221,5 @@ async def logout(
         httponly=True,
         samesite="lax",
     )
+    pr("Session revocation committed", "auth.logout.succeeded")
     return response

@@ -8,6 +8,7 @@ from chathat.core.application.state import AppState
 from chathat.core.database.sessions import create_database
 from chathat.core.routes.health import router as health_router
 from chathat.core.settings.config import Config
+from chathat.core.utils.debug import pr
 
 
 def create_app(*, config: Config | None = None) -> FastAPI:
@@ -26,4 +27,5 @@ def create_app(*, config: Config | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(auth_credentials_router)
     install_google_oauth(app, resolved_config)
+    pr({"database_configured": database is not None}, "app.configured")
     return app

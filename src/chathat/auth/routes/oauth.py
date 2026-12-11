@@ -28,13 +28,19 @@ from chathat.auth.services.google_accounts import (
 )
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.settings.config import Config
+from chathat.core.utils.debug import pr
 
 FLOW_SECONDS = 600
+# Authlib reads this discovery document to find Google's authorization
+# and token endpoints and the keys used to verify ID tokens.
 GOOGLE_DISCOVERY = "https://accounts.google.com/.well-known/openid-configuration"
 
 
+# create_app directly calls this function with the FastAPI app it built
+# and its validated Config. The function installs middleware and routes.
 def install_google_oauth(app: FastAPI, config: Config) -> None:
     if not config.google_client_id:
+        pr("Google OAuth settings absent", "auth.google.disabled")
         return
     secure = config.environment != "development"
     app.add_middleware(
@@ -56,6 +62,10 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
     )
     router = APIRouter(prefix="/auth/google")
 
+    # Both start handlers call this helper directly. They pass the incoming
+    # request and the database session that FastAPI supplied to the handler.
+    # The keyword-only inputs default to None. Sign-in supplies an
+    # organization name. Linking supplies the current dashboard token.
     async def start_flow(
         request: Request,
         session: SessionDependency,
@@ -67,6 +77,9 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
         state = token_urlsafe(32)
         request.session.clear()
 
+        # Authlib prepares the redirect to Google and stores its temporary
+        # flow data in request.session. The nonce is a separate random
+        # value Authlib will check against the returned ID token.
         try:
             redirect = await google.authorize_redirect(
                 request,
@@ -74,7 +87,8 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
                 state=state,
                 nonce=token_urlsafe(32),
             )
-        except (OAuthError, HTTPError):
+        except (OAuthError, HTTPError) as exc:
+            pr(type(exc).__name__, "auth.google.start.failed")
             raise HTTPException(502, "Google sign-in is unavailable") from None
         request.session["chathat_flow_state"] = state
         session.add(
@@ -88,6 +102,10 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
         await session.exec(delete(GoogleFlow).where(col(GoogleFlow.expires_at) <= now))
         await session.commit()
         redirect.headers["Cache-Control"] = "no-store"
+        pr(
+            {"flow": "link" if link_token is not None else "sign_in"},
+            "auth.google.start.succeeded",
+        )
         return redirect
 
     @router.get("/start")
@@ -98,6 +116,7 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
     ) -> RedirectResponse:
         name = organization_name.strip()
         if not name:
+            pr("Organization name is blank", "auth.google.start.rejected")
             raise HTTPException(422, "Organization name is required")
         return await start_flow(request, session, organization_name=name)
 
@@ -113,17 +132,27 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
             headers={"Cache-Control": "no-store"},
         )
 
+    # Google redirects Maya's browser to GET /auth/google/callback.
+    # FastAPI dispatches the request and injects the database session.
     @router.get("/callback")
     async def callback(
         request: Request,
         session: SessionDependency,
     ) -> Response:
+
+        # Read the returned state. Require it to be present, to match
+        # ChatHat's 43-character token format, and to equal the value
+        # Starlette restored from this browser's temporary cookie.
         state = request.query_params.get("state")
         if (
             not state
             or not TOKEN_PATTERN.fullmatch(state)
             or state != request.session.get("chathat_flow_state")
         ):
+            pr(
+                "Missing, malformed, or mismatched state",
+                "auth.google.callback.rejected",
+            )
             raise HTTPException(400, "Invalid Google sign-in state")
 
         async with session.begin():
@@ -140,20 +169,29 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
             )
             flow = result.one_or_none()
             if flow is None:
+                pr(
+                    "State expired or was already consumed",
+                    "auth.google.callback.rejected",
+                )
                 raise HTTPException(400, "Expired or used Google sign-in state")
             organization_name, link_session_digest = flow
 
+        flow_kind = "link" if link_session_digest is not None else "sign_in"
+        pr({"flow": flow_kind}, "auth.google.callback.state_consumed")
         try:
             token = await google.authorize_access_token(request)
-        except (OAuthError, JoseError):
+        except (OAuthError, JoseError) as exc:
+            pr(type(exc).__name__, "auth.google.exchange.rejected")
             raise HTTPException(400, "Google sign-in could not be verified") from None
-        except HTTPError:
+        except HTTPError as exc:
+            pr(type(exc).__name__, "auth.google.exchange.failed")
             raise HTTPException(502, "Google sign-in is unavailable") from None
         finally:
             request.session.clear()
 
         claims = token.get("userinfo")
         if claims is None:
+            pr("Verified identity claims unavailable", "auth.google.callback.rejected")
             raise HTTPException(400, "Google did not return a verified identity")
 
         subject = claims.get("sub")
@@ -165,10 +203,15 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
             or not email
             or claims.get("email_verified") is not True
         ):
+            pr("Verified identity claims unavailable", "auth.google.callback.rejected")
             raise HTTPException(400, "Google did not return a verified identity")
 
         email = email.strip().lower()
         if not email or len(email) > 320:
+            pr(
+                "Email claim is invalid after normalization",
+                "auth.google.callback.rejected",
+            )
             raise HTTPException(400, "Invalid Google email")
 
         previous_token = read_token(request, secure)
@@ -179,6 +222,7 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
                         previous_token is None
                         or session_digest(previous_token) != link_session_digest
                     ):
+                        pr("Linking session changed", "auth.google.link.rejected")
                         raise HTTPException(401, "Linking session changed")
 
                     identity = await require_identity(
@@ -202,6 +246,7 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
         except IntegrityError as exc:
             cause = getattr(exc.orig, "__cause__", None)
             if getattr(cause, "constraint_name", None) == "uq_users_google_sub":
+                pr("Google identity already linked", "auth.google.link.conflict")
                 raise HTTPException(409, "Google identity is already linked") from None
             raise
 
@@ -210,6 +255,8 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
         )
         if new_token is not None:
             set_session_cookie(response, new_token, secure)
+        pr({"flow": flow_kind}, "auth.google.callback.succeeded")
         return response
 
     app.include_router(router)
+    pr({"secure_cookie": secure}, "auth.google.enabled")

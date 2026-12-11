@@ -12,7 +12,7 @@
     "summary": "Excludes dependencies, generated artifacts, local configuration, secrets, and runtime data from Git."
   },
   "AGENTS.md": {
-    "summary": "Repository instructions for guided lessons, architecture, safe execution, and navigation-index maintenance."
+    "summary": "Repository instructions for guided lessons, architecture, developer diagnostics, safe execution, and navigation-index maintenance."
   },
   "README.md": {
     "summary": "Project overview, documentation links, and containerized setup, migration, static check, test, and service commands."
@@ -265,6 +265,36 @@
             ]
           }
         ]
+      }
+    ]
+  },
+  "src/chathat/core/utils/debug.py": {
+    "summary": "Developer diagnostics gated by a cached environment-based debug setting.",
+    "namespace": "chathat.core.utils.debug",
+    "functions": [
+      {
+        "name": "_debug_enabled",
+        "summary": "Caches the environment-based debug setting and disables diagnostics if settings validation fails.",
+        "returns": "bool",
+        "decorators": [
+          "cache"
+        ]
+      },
+      {
+        "name": "pr",
+        "summary": "Writes a titled diagnostic with the caller location to stderr when debug mode is enabled and returns the original value.",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "T"
+          },
+          {
+            "name": "title",
+            "type": "str",
+            "default": "\"debug\""
+          }
+        ],
+        "returns": "T"
       }
     ]
   },
@@ -719,7 +749,7 @@
     ]
   },
   "src/chathat/core/dependencies/database.py": {
-    "summary": "Request session provider returning 503 when database resources are absent and closing sessions on dependency exit.",
+    "summary": "Provides and closes request database sessions, returns 503 when database resources are absent, and emits developer diagnostics for SQLAlchemy errors before re-raising.",
     "namespace": "chathat.core.dependencies.database",
     "functions": [
       {

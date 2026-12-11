@@ -73,7 +73,7 @@ If specification and code disagree, report the discrepancy rather than silently 
 
 ### 1.1 Users and roles
 
-- **Platform operator:** Operates ChatHat, reviews aggregate service health, handles billing incidents and abuse, and administers platform settings.
+- **Platform operator:** Internal ChatHat staff member with a dedicated `PlatformOperator` identity. Operates ChatHat, reviews aggregate service health, handles billing incidents and abuse, and administers platform settings.
 - **Organization owner:** Manages subscription, organization membership, and chatbot ownership.
 - **Organization member:** Manages permitted chatbot configuration, knowledge, and conversations.
 - **Website visitor:** Interacts with a public chatbot without necessarily creating a ChatHat account.
@@ -84,7 +84,9 @@ If specification and code disagree, report the discrepancy rather than silently 
 
 **USR-003 [CONFIRMED, P0]** Website visitors chat anonymously in tab-scoped sessions; normal same-tab refresh restores the conversation, but tab closure ends intentional resumability.
 
-**USR-004 [CONFIRMED, P1]** Each registered dashboard user belongs to exactly one organization.
+**USR-004 [CONFIRMED, P1]** Each customer dashboard account, including each organization owner, is a `User` that belongs to exactly one organization through a required `organization_id`.
+
+**USR-005 [CONFIRMED, P0]** Introduce a separate `PlatformOperator` model for internal ChatHat staff when implementing the first platform-only workflow. A `PlatformOperator` has platform permissions, belongs to no customer organization, and has no `organization_id`.
 
 ### 1.2 Core user journeys
 
@@ -217,11 +219,14 @@ Apply the same convention to core by placing the health router in `core/routes/h
 
 **AUTH-009 [CONFIRMED, P0]** Administrative actions affecting access, billing, credit allocation, manual plan provisioning, and deletion produce audit events (Q060).
 
+**AUTH-010 [CONFIRMED, P0]** Platform-only endpoints require a separately authenticated `PlatformOperator` identity and check the required platform permission server-side. For an operation targeting a customer organization, resolve the organization as the target of that action. For auditable actions, record the operator, action, and target.
+
 ### Acceptance criteria
 
 - A member of organization A cannot access organization B's chatbot, documents, vector chunks, conversations, or traces by modifying IDs or API requests.
 - Unauthenticated dashboard requests cannot read protected data.
 - A public widget token/identifier cannot be used to call privileged management endpoints.
+- A customer dashboard session, including an organization owner's session, cannot authorize a platform-only operation.
 
 ---
 
@@ -508,6 +513,7 @@ The order of checkpoint commits, synchronous summary updates, trace writes and s
 | --------------------------- | ------------------------------------------- | ---------------------------------------- |
 | `organizations`             | Tenant identity, settings, lifecycle        | PROPOSED                                 |
 | `users`                     | Dashboard identities                        | PROPOSED                                 |
+| `platform_operators`        | Internal staff identities without tenant membership (`PlatformOperator`) | CONFIRMED model; schema open |
 | `memberships`               | User-to-organization roles                  | PROPOSED                                 |
 | `chatbots`                  | Public chatbot identity and configuration   | PROPOSED                                 |
 | `chatbot_domains`           | Allowed host origins/domains                | PROPOSED                                 |

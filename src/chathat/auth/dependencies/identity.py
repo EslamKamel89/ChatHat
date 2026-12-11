@@ -10,6 +10,7 @@ from chathat.auth.models.user import User
 from chathat.auth.services.authentication import TOKEN_PATTERN, session_digest
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.state import AppStateDependency
+from chathat.core.utils.debug import pr
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -37,6 +38,7 @@ async def require_identity(
 ):
     token = read_token(request, state.config.environment != "development")
     if not token:
+        pr("Session cookie missing or malformed", "auth.session.rejected")
         raise HTTPException(status_code=401, detail="Sign in required")
     result = await session.exec(
         select(User)
@@ -51,6 +53,7 @@ async def require_identity(
     )
     user = result.one_or_none()
     if user is None or user.id is None:
+        pr("No active session matched", "auth.session.rejected")
         raise HTTPException(status_code=401, detail="Sign in required")
     return Identity(
         user_id=user.id,

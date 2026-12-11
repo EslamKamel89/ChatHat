@@ -1,0 +1,12 @@
+---
+name: chathat-explain-code
+description: Explain a ChatHat file or code snippet as complete annotated pseudocode and trace realistic example data through its actual callers and outputs.
+---
+
+# Explain ChatHat code
+
+1. Identify the requested file or snippet. Follow AGENTS.md and read the relevant checkout context. Use CODEBASE_MAP.json to locate symbols, then inspect their source and search for actual definitions, callers, and consumers. For pasted code, check whether it matches the checkout before attributing it to a live ChatHat flow. Ask for a location only if the intended code cannot be identified.
+2. Put the full requested scope in fenced pseudocode, omitting import statements. Explain imported symbols at their point of use when relevant. Preserve code order, source names, inputs, defaults, branches, loops, outputs, and side effects. Keep all declarations and executable behavior represented. Use plain statements in place of language syntax where that helps. For a long file, split into consecutive labeled blocks and cover it end to end. Describe calls to code outside the selected scope without expanding their bodies.
+3. Put comments immediately **above** the code they explain. For each variable, parameter, class, function, method, or other declaration, explain its role and where it is assigned, constructed, called, read, or passed onward, as applicable. Also annotate calls and control flow where they occur. Name the relevant ChatHat caller or consumer and distinguish direct calls from framework dispatch, dependency injection, and startup wiring. Group closely related lines under a comment only if it covers each role. State when a use cannot be verified.
+4. Thread one realistic fictional example through the comments. For example, a monitor sends `GET /health`, FastAPI invokes `health` with the incoming request, and the handler reads the app's `started` flag to decide between a 200 response with `{"status":"ok"}` and a 503 response. Show the inputs, values or state at each relevant step, and the final output. If the code reads or rejects data, show the decision and its consequence. Mark example outcomes as illustrative.
+5. Keep the language beginner-friendly and concise. Define unfamiliar terms where they matter and use the comments as the explanation. Give source links for the explained code and relevant call sites. Keep the task read-only and deliver the explanation in the chat.

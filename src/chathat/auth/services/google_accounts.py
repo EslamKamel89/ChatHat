@@ -4,21 +4,27 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from chathat.auth.models.user import User
+from chathat.core.utils.debug import pr
 from chathat.organizations.models.organization import Organization
 
 
 async def resolve_google_account(
     session: AsyncSession,
     *,
+    # Google's stable account identifier
     subject: str,
+    # verified by Google and normalized by the callback
     email: str,
+    # recovered from the stored OAuth flow
     organization_name: str,
 ) -> int:
     result = await session.exec(select(User).where(col(User.google_sub) == subject))
     linked = result.one_or_none()
     if linked is not None:
         assert linked.id is not None
+        pr("Using existing Google link", "auth.google.account.resolved")
         return linked.id
+    pr("Provisioning organization and owner", "auth.google.account.provisioning")
     organization = Organization(name=organization_name)
     session.add(organization)
     await session.flush()
@@ -36,6 +42,7 @@ async def resolve_google_account(
     )
     user_id = insert_result.scalar_one_or_none()
     if user_id is None:
+        pr("Account uniqueness conflict", "auth.google.account.conflict")
         raise HTTPException(
             status_code=409,
             detail="Google account conflicts with an existing account",
@@ -58,10 +65,13 @@ async def link_google_account(
     )
     user = result.one_or_none()
     if user is None:
+        pr("Account is unavailable", "auth.google.link.rejected")
         raise HTTPException(status_code=401, detail="Sign in required")
     if user.email != email:
+        pr("Verified email does not match", "auth.google.link.rejected")
         raise HTTPException(status_code=409, detail="Verified Google email must match")
     if user.google_sub is not None and user.google_sub != subject:
+        pr("Account has a different Google link", "auth.google.link.rejected")
         raise HTTPException(status_code=409, detail="Account already has a Google link")
     user.google_sub = subject
     await session.flush()
