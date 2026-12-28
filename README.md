@@ -2,7 +2,7 @@
 
 **ChatHat** is a multi-tenant SaaS platform for creating AI-powered website chatbots. Organizations can configure and publish chatbots, connect reusable knowledge bases, upload documents, and embed a chatbot on their websites. ChatHat is designed to answer visitors using the organization's own content, offer support actions when information is insufficient, and provide administrators with conversation and answer-inspection tools.
 
-> **Project status:** The containerized FastAPI foundation includes Nginx, PostgreSQL/pgvector, Alembic, and container-based tests. See the Phase 01 tracker for lesson progress.
+> **Project status:** Phase 02 is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and a dashboard shell. Phase 03 begins with plans and manual provisioning.
 
 ## Planned technology stack
 
@@ -25,6 +25,7 @@
 | [Product specification](docs/chathat-spec.md) | Product requirements, architecture constraints, confirmed decisions, and acceptance criteria. **Primary reference for what ChatHat must do.** |
 | [Implementation plan](docs/chathat-implementation-plan.md) | Phased, lesson-by-lesson development curriculum. Each implementation lesson is immediately followed by a pytest lesson. |
 | [Phase 01 progress tracker](docs/progress-documentation/phase_1.md) | Lesson status, completion dates, evidence, notes, and phase exit criteria. |
+| [Phase 02 progress tracker](docs/progress-documentation/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
 
 ## Development approach
 

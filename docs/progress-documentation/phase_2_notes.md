@@ -105,3 +105,12 @@ The dashboard serves Jinja pages and HTMX fragments, with Alpine.js for local di
 The smoke run checked HTTP responses and Nginx asset delivery. Browser interactions with Alpine.js, HTMX, and the clipboard still need end-to-end verification. P02-T05 will add repeatable invitation lifecycle, HTML, and CSRF coverage.
 
 ## P02-T05 · Invitation and dashboard shell tests
+
+Verified on 2026-12-28. The API tests use separate browser sessions and a freshly migrated disposable database per case. They verify owner and member invitations, token digest storage, expiry, replay and concurrent redemption, preservation of existing accounts, and audit records. Dashboard cases verify tenant-scoped member fragments and ensure only owners with a matching CSRF token can issue an invitation. The Nginx test verifies delivery of compiled CSS and same-origin JavaScript.
+
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q --tb=short src/chathat/organizations/tests/routes/test_dashboard.py src/chathat/core/tests/infrastructure/test_nginx.py` reported 12 passed and 8 warnings.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q --disable-warnings` reported 87 passed and 69 warnings. Container Ruff and mypy also passed.
+
+The checks cover server-rendered HTML and the HTTP contract for HTMX requests. Browser execution of Alpine.js, HTMX swaps, and clipboard interactions was outside this run.
+
+Phase 02 is complete. P03-I01, Plan catalog and manual provisioning, is next.

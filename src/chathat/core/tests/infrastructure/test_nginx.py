@@ -21,7 +21,7 @@ def test_redirect_preserves_host_and_rejects_spoofed_protocol() -> None:
                 "Host": "dashboard.example.test:8080",
                 "X-Forwarded-Proto": "https",
                 "X-Forwarded-Host": "attacker.example.test",
-                "Forwarded": 'host=attacker.example.test;proto=https',
+                "Forwarded": "host=attacker.example.test;proto=https",
             },
         )
         with connection.getresponse() as response:
@@ -52,6 +52,27 @@ def test_static_stylesheet_is_served_by_nginx() -> None:
             response.read()
     finally:
         connection.close()
+
+
+def test_dashboard_assets_are_served_by_nginx() -> None:
+    opener = build_opener(ProxyHandler({}))
+    with opener.open(
+        "http://nginx/dashboard-assets/dashboard.css", timeout=5
+    ) as response:
+        assert response.headers.get_content_type() == "text/css"
+        assert b".btn" in response.read()
+
+    for path in (
+        "/dashboard-assets/htmx.js",
+        "/dashboard-assets/alpine.js",
+        "/static/dashboard.js",
+    ):
+        with opener.open(f"http://nginx{path}", timeout=5) as response:
+            assert response.headers.get_content_type() in {
+                "application/javascript",
+                "text/javascript",
+            }
+            assert response.read()
 
 
 def test_nginx_rejects_body_larger_than_limit_before_upload() -> None:

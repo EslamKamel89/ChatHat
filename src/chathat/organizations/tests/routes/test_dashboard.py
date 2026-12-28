@@ -1,0 +1,354 @@
+import asyncio
+import json
+import re
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from dataclasses import dataclass
+from hashlib import sha256
+from html import unescape
+from threading import Barrier
+
+import asyncpg
+import pytest
+from fastapi.testclient import TestClient
+from httpx2 import Response
+from pydantic import SecretStr
+from sqlalchemy.engine import URL
+
+from chathat.core.settings.config import Config
+from chathat.core.tests.database.support import (
+    disposable_database,
+    migrate,
+    scalar,
+    target_connection,
+)
+from chathat.main import create_app
+
+DASHBOARD = "/dashboard/view"
+INVITATIONS = "/dashboard/invitations"
+ACCEPT = "/invitations/accept"
+MEMBERS = "/dashboard/members"
+PASSWORD = "fictional-dashboard-password"
+AUTH_HEADERS = {"X-ChatHat-Request": "1"}
+
+
+@dataclass(frozen=True)
+class Owner:
+    client: TestClient
+    organization_id: int
+    user_id: int
+    csrf_token: str
+
+
+@dataclass(frozen=True)
+class Dashboard:
+    url: URL
+    owner: Owner
+    browser: Callable[[], TestClient]
+
+
+def register_owner(client: TestClient, email: str, organization: str) -> Owner:
+    response = client.post(
+        "/auth/register",
+        json={"email": email, "password": PASSWORD, "organization_name": organization},
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 201, response.text
+    account = response.json()
+    return Owner(
+        client, account["organization_id"], account["user_id"], account["csrf_token"]
+    )
+
+
+@pytest.fixture
+def dashboard() -> Iterator[Dashboard]:
+    with disposable_database() as url, ExitStack() as stack:
+        migrate(url, "head")
+        config = Config(
+            environment="test",
+            database_url=SecretStr(url.render_as_string(hide_password=False)),
+            google_client_id="",
+            google_client_secret=SecretStr(""),
+            google_redirect_uri="",
+            google_oauth_cookie_key=SecretStr(""),
+        )
+
+        def browser() -> TestClient:
+            return stack.enter_context(
+                TestClient(create_app(config=config), base_url="https://chathat.test")
+            )
+
+        owner = register_owner(browser(), "owner@example.com", "North")
+        yield Dashboard(url, owner, browser)
+
+
+def create_invitation(owner: Owner, email: str, *, is_owner: bool = False) -> str:
+    response = owner.client.post(
+        INVITATIONS,
+        headers={"HX-Request": "true", "X-CSRF-Token": owner.csrf_token},
+        data={"email": email, "is_owner": str(is_owner).lower()},
+    )
+    assert response.status_code == 201, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<html" not in response.text
+    link = re.search(r'value="/invitations/accept#([A-Za-z0-9_-]{43})"', response.text)
+    assert link is not None
+    return link.group(1)
+
+
+def redeem(client: TestClient, token: str) -> Response:
+    return client.post(
+        ACCEPT, json={"token": token, "password": PASSWORD}, headers=AUTH_HEADERS
+    )
+
+
+def login(client: TestClient, email: str) -> dict[str, object]:
+    response = client.post(
+        "/auth/login", json={"email": email, "password": PASSWORD}, headers=AUTH_HEADERS
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def invitation_state(url: URL, email: str) -> asyncpg.Record:
+    async with target_connection(url) as connection:
+        row = await connection.fetchrow(
+            "SELECT id, organization_id, invited_by_user_id, token_digest, is_owner, "
+            "accepted_at, expires_at > now() AS active FROM invitations WHERE email = $1",
+            email,
+        )
+    assert row is not None
+    return row
+
+
+async def invitation_events(url: URL, invitation_id: int) -> list[asyncpg.Record]:
+    async with target_connection(url) as connection:
+        return await connection.fetch(
+            "SELECT action, organization_id, actor_user_id, details::text AS details "
+            "FROM audit_events WHERE target_kind = 'invitation' AND target_id = $1 "
+            "ORDER BY id",
+            str(invitation_id),
+        )
+
+
+@pytest.mark.parametrize("is_owner", [False, True], ids=["member", "owner"])
+def test_invitation_creates_account_in_issuing_organization(
+    dashboard: Dashboard, is_owner: bool
+) -> None:
+    owner = dashboard.owner
+    token = create_invitation(owner, "Invitee@EXAMPLE.COM", is_owner=is_owner)
+    pending = asyncio.run(invitation_state(dashboard.url, "invitee@example.com"))
+    assert pending["organization_id"] == owner.organization_id
+    assert pending["invited_by_user_id"] == owner.user_id
+    assert pending["token_digest"] == sha256(token.encode("ascii")).hexdigest()
+    assert pending["is_owner"] is is_owner
+    assert pending["accepted_at"] is None and pending["active"]
+
+    recipient = dashboard.browser()
+    accepted = redeem(recipient, token)
+    assert accepted.status_code == 204
+    assert "set-cookie" not in accepted.headers
+    assert recipient.get(DASHBOARD).status_code == 401
+    assert redeem(recipient, token).status_code == 404
+
+    account = login(recipient, "invitee@example.com")
+    assert account["organization_id"] == owner.organization_id
+    assert account["is_owner"] is is_owner
+    accepted_row = asyncio.run(invitation_state(dashboard.url, "invitee@example.com"))
+    assert accepted_row["accepted_at"] is not None
+    events = asyncio.run(invitation_events(dashboard.url, pending["id"]))
+    assert [row["action"] for row in events] == [
+        "invitation.created",
+        "invitation.accepted",
+    ]
+    assert [row["actor_user_id"] for row in events] == [
+        owner.user_id,
+        account["user_id"],
+    ]
+    assert all(row["organization_id"] == owner.organization_id for row in events)
+    assert all(json.loads(row["details"]) == {"is_owner": is_owner} for row in events)
+
+
+def test_expired_invitation_leaves_no_account_or_acceptance_event(
+    dashboard: Dashboard,
+) -> None:
+    email = "expired@example.com"
+    token = create_invitation(dashboard.owner, email)
+
+    async def expire() -> None:
+        async with target_connection(dashboard.url) as connection:
+            await connection.execute(
+                "UPDATE invitations SET expires_at = now() - interval '1 minute' "
+                "WHERE email = $1",
+                email,
+            )
+
+    asyncio.run(expire())
+    recipient = dashboard.browser()
+    assert redeem(recipient, token).status_code == 404
+    assert (
+        recipient.post(
+            "/auth/login",
+            json={"email": email, "password": PASSWORD},
+            headers=AUTH_HEADERS,
+        ).status_code
+        == 401
+    )
+    invitation = asyncio.run(invitation_state(dashboard.url, email))
+    assert invitation["accepted_at"] is None
+    events = asyncio.run(invitation_events(dashboard.url, invitation["id"]))
+    assert [row["action"] for row in events] == ["invitation.created"]
+
+
+def test_invitation_cannot_move_or_replace_an_existing_account(
+    dashboard: Dashboard,
+) -> None:
+    email = "other@example.com"
+    other = register_owner(dashboard.browser(), email, "South")
+    token = create_invitation(dashboard.owner, email, is_owner=True)
+
+    response = dashboard.browser().post(
+        ACCEPT,
+        json={"token": token, "password": "fictional-replacement-password"},
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 409
+    account = login(other.client, email)
+    assert account["user_id"] == other.user_id
+    assert account["organization_id"] == other.organization_id
+    invitation = asyncio.run(invitation_state(dashboard.url, email))
+    assert invitation["accepted_at"] is None
+    events = asyncio.run(invitation_events(dashboard.url, invitation["id"]))
+    assert [row["action"] for row in events] == ["invitation.created"]
+
+
+def test_concurrent_redemption_creates_one_account(dashboard: Dashboard) -> None:
+    token = create_invitation(dashboard.owner, "race@example.com")
+    ready = Barrier(2)
+
+    def accept(client: TestClient) -> int:
+        ready.wait(timeout=5)
+        return redeem(client, token).status_code
+
+    clients = (dashboard.browser(), dashboard.browser())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(accept, client) for client in clients]
+        assert sorted(job.result(timeout=10) for job in jobs) == [204, 404]
+    assert (
+        asyncio.run(
+            scalar(
+                dashboard.url,
+                "SELECT count(*) FROM users WHERE email = 'race@example.com'",
+            )
+        )
+        == 1
+    )
+    assert (
+        asyncio.run(
+            scalar(
+                dashboard.url,
+                "SELECT count(*) FROM audit_events WHERE action = 'invitation.accepted'",
+            )
+        )
+        == 1
+    )
+
+
+def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
+    dashboard: Dashboard,
+) -> None:
+    owner = dashboard.owner
+    recipient = dashboard.browser()
+    assert recipient.get(DASHBOARD).status_code == 401
+    assert recipient.get(MEMBERS).status_code == 401
+    for path in ("/sign-in", ACCEPT):
+        page = recipient.get(path)
+        assert page.status_code == 200
+        assert page.headers["content-type"].startswith("text/html")
+        assert page.headers["referrer-policy"] == "no-referrer"
+        assert "/dashboard-assets/dashboard.css" in page.text
+
+    register_owner(dashboard.browser(), "other@example.com", "South")
+    assert (
+        redeem(recipient, create_invitation(owner, "member@example.com")).status_code
+        == 204
+    )
+    account = login(recipient, "member@example.com")
+    page = recipient.get(DASHBOARD)
+    assert page.status_code == 200
+    assert page.headers["cache-control"] == "no-store"
+    assert "member@example.com" in page.text
+    assert 'hx-post="/dashboard/invitations"' not in page.text
+    assert 'hx-get="/dashboard/members"' not in page.text
+    assert recipient.get(MEMBERS).status_code == 403
+
+    role = owner.client.post(
+        "/organizations/roles",
+        headers={"X-CSRF-Token": owner.csrf_token},
+        json={"name": "Directory Reader", "permissions": ["members.read"]},
+    )
+    assert role.status_code == 201
+    assert (
+        owner.client.put(
+            f"/organizations/members/{account['user_id']}/role",
+            headers={"X-CSRF-Token": owner.csrf_token},
+            json={"role_id": role.json()["id"]},
+        ).status_code
+        == 204
+    )
+    assert 'hx-get="/dashboard/members"' in recipient.get(DASHBOARD).text
+
+    fragment = recipient.get(MEMBERS, headers={"HX-Request": "true"})
+    assert fragment.status_code == 200
+    assert fragment.headers["content-type"].startswith("text/html")
+    assert fragment.headers["cache-control"] == "no-store"
+    assert "<html" not in fragment.text
+    assert "member@example.com" in fragment.text
+    assert "owner@example.com" in fragment.text
+    assert "other@example.com" not in fragment.text
+
+
+def test_invitation_mutation_requires_owner_session_and_matching_csrf(
+    dashboard: Dashboard,
+) -> None:
+    owner = dashboard.owner
+    recipient = dashboard.browser()
+    other = register_owner(dashboard.browser(), "other@example.com", "South")
+    data = {"email": "new@example.com"}
+    assert recipient.post(INVITATIONS, data=data).status_code == 401
+    assert owner.client.post(INVITATIONS, data=data).status_code == 403
+    assert (
+        owner.client.post(
+            INVITATIONS,
+            data=data,
+            headers={"HX-Request": "true", "X-CSRF-Token": other.csrf_token},
+        ).status_code
+        == 403
+    )
+    assert asyncio.run(scalar(dashboard.url, "SELECT count(*) FROM invitations")) == 0
+
+    token = create_invitation(owner, "member@example.com")
+    body = {"token": token, "password": PASSWORD}
+    assert recipient.post(ACCEPT, json=body).status_code == 403
+    assert recipient.post(ACCEPT, data=body, headers=AUTH_HEADERS).status_code == 415
+    assert redeem(recipient, token).status_code == 204
+    account = login(recipient, "member@example.com")
+    assert (
+        recipient.post(
+            INVITATIONS,
+            data=data,
+            headers={"HX-Request": "true", "X-CSRF-Token": str(account["csrf_token"])},
+        ).status_code
+        == 403
+    )
+
+    page = owner.client.get("/dashboard", headers={"Accept": "text/html"})
+    assert page.status_code == 200 and page.url.path == DASHBOARD
+    hx_headers = re.search(r"hx-headers='([^']+)'", page.text)
+    assert hx_headers is not None
+    headers = json.loads(unescape(hx_headers.group(1)))
+    assert headers == {"X-CSRF-Token": owner.csrf_token}
+    assert owner.client.post(INVITATIONS, data=data, headers=headers).status_code == 201
+    assert asyncio.run(scalar(dashboard.url, "SELECT count(*) FROM invitations")) == 2

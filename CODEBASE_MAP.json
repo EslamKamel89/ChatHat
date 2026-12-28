@@ -593,6 +593,11 @@
         "returns": "None"
       },
       {
+        "name": "test_dashboard_assets_are_served_by_nginx",
+        "summary": "Checks compiled dashboard CSS and same-origin scripts through Nginx.",
+        "returns": "None"
+      },
+      {
         "name": "test_nginx_rejects_body_larger_than_limit_before_upload",
         "summary": "Checks Nginx returns HTTP 413 from an oversized Content-Length before the body is sent.",
         "returns": "None"
@@ -1673,6 +1678,230 @@
   "src/chathat/organizations/tests/routes/__init__.py": {
     "summary": "Marks the organization route test package.",
     "namespace": "chathat.organizations.tests.routes"
+  },
+  "src/chathat/organizations/tests/routes/test_dashboard.py": {
+    "summary": "Tests invitation lifecycle, atomic redemption, dashboard and HTMX permissions, and CSRF using disposable PostgreSQL.",
+    "namespace": "chathat.organizations.tests.routes.test_dashboard",
+    "functions": [
+      {
+        "name": "register_owner",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          },
+          {
+            "name": "organization",
+            "type": "str"
+          }
+        ],
+        "returns": "Owner"
+      },
+      {
+        "name": "dashboard",
+        "returns": "Iterator[Dashboard]",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
+        "name": "create_invitation",
+        "parameters": [
+          {
+            "name": "owner",
+            "type": "Owner"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool",
+            "kind": "keyword_only",
+            "default": "False"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "redeem",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "token",
+            "type": "str"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "login",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          }
+        ],
+        "returns": "dict[str, object]"
+      },
+      {
+        "name": "invitation_state",
+        "async": true,
+        "parameters": [
+          {
+            "name": "url",
+            "type": "URL"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          }
+        ],
+        "returns": "asyncpg.Record"
+      },
+      {
+        "name": "invitation_events",
+        "async": true,
+        "parameters": [
+          {
+            "name": "url",
+            "type": "URL"
+          },
+          {
+            "name": "invitation_id",
+            "type": "int"
+          }
+        ],
+        "returns": "list[asyncpg.Record]"
+      },
+      {
+        "name": "test_invitation_creates_account_in_issuing_organization",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize('is_owner', [False, True], ids=['member', 'owner'])"
+        ]
+      },
+      {
+        "name": "test_expired_invitation_leaves_no_account_or_acceptance_event",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_invitation_cannot_move_or_replace_an_existing_account",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_concurrent_redemption_creates_one_account",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_html_dashboard_and_fragment_are_permission_and_tenant_scoped",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_invitation_mutation_requires_owner_session_and_matching_csrf",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      }
+    ],
+    "classes": [
+      {
+        "name": "Owner",
+        "kind": "class",
+        "decorators": [
+          "dataclass(frozen=True)"
+        ],
+        "properties": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "organization_id",
+            "type": "int"
+          },
+          {
+            "name": "user_id",
+            "type": "int"
+          },
+          {
+            "name": "csrf_token",
+            "type": "str"
+          }
+        ]
+      },
+      {
+        "name": "Dashboard",
+        "kind": "class",
+        "decorators": [
+          "dataclass(frozen=True)"
+        ],
+        "properties": [
+          {
+            "name": "url",
+            "type": "URL"
+          },
+          {
+            "name": "owner",
+            "type": "Owner"
+          },
+          {
+            "name": "browser",
+            "type": "Callable[[], TestClient]"
+          }
+        ]
+      }
+    ]
   },
   "src/chathat/organizations/tests/routes/test_rbac.py": {
     "summary": "Exercises the permission matrix, live revocation and tenant isolation against disposable PostgreSQL.",
