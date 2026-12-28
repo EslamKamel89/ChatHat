@@ -185,7 +185,12 @@ def test_logout_requires_csrf_and_revokes_session(client: TestClient) -> None:
 
     cookie = SimpleCookie()
     cookie.load(logged_out.headers["Set-Cookie"])
-    assert cookie[COOKIE_NAME]["max-age"] == "0"
+    cleared = cookie[COOKIE_NAME]
+    assert cleared["max-age"] == "0"
+    assert cleared["path"] == "/"
+    assert cleared["secure"] and cleared["httponly"]
+    assert cleared["samesite"].lower() == "lax"
+    assert not cleared["domain"]
     assert client.get("/dashboard").status_code == 401
 
     client.cookies.set(COOKIE_NAME, old_token, domain="chathat.example", path="/")

@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import EmailStr
 from sqlmodel import col
 
-from chathat.auth.dependencies.identity import IdentityDependency
+from chathat.auth.dependencies.identity import IdentityDependency, has_active_session
 from chathat.auth.dependencies.request import require_auth_request_header
 from chathat.auth.models.user import User
 from chathat.auth.services.authentication import csrf_token
@@ -37,9 +37,23 @@ PAGE_HEADERS = {
 }
 
 
+@router.get("/", response_class=HTMLResponse)
+async def landing_page(
+    request: Request, signed_in: Annotated[bool, Depends(has_active_session)]
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request, "landing.html", {"signed_in": signed_in}, headers=PAGE_HEADERS
+    )
+
+
 @router.get("/sign-in", response_class=HTMLResponse)
 async def sign_in_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "sign_in.html", headers=PAGE_HEADERS)
+
+
+@router.get("/register", response_class=HTMLResponse)
+async def register_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "register.html", headers=PAGE_HEADERS)
 
 
 @router.get("/invitations/accept", response_class=HTMLResponse)

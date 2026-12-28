@@ -4,11 +4,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col, select
 
-from chathat.auth.dependencies.identity import (
-    IdentityDependency,
-    cookie_name,
-    read_token,
-)
+from chathat.auth.dependencies.identity import IdentityDependency
 from chathat.auth.dependencies.request import (
     CsrfProtectedIdentity,
     require_auth_request_header,
@@ -16,12 +12,17 @@ from chathat.auth.dependencies.request import (
 from chathat.auth.models.user import User
 from chathat.auth.schemas.sessions import Credentials, Registration, SignedIn
 from chathat.auth.services.authentication import (
-    SESSION_LIFETIME,
     csrf_token,
     hash_password,
     issue_session,
     revoke_session,
     verify_password,
+)
+from chathat.auth.services.cookies import (
+    delete_session_cookie,
+    read_token,
+    secure_cookies,
+    set_session_cookie,
 )
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.request import require_json
@@ -30,19 +31,6 @@ from chathat.core.utils.debug import pr
 from chathat.organizations.models.organization import Organization
 
 router = APIRouter()
-
-
-def set_session_cookie(response: Response, token: str, secure: bool) -> None:
-    response.headers["Cache-Control"] = "no-store"
-    response.set_cookie(
-        key=cookie_name(secure),
-        value=token,
-        max_age=int(SESSION_LIFETIME.total_seconds()),
-        path="/",
-        httponly=True,
-        secure=secure,
-        samesite="lax",
-    )
 
 
 @router.post(
@@ -63,7 +51,7 @@ async def register(
     pr("Creating organization and owner", "auth.register.started")
     email = registration.email.lower()
     encoded = await hash_password(registration.password.get_secret_value())
-    secure = state.config.environment != "development"
+    secure = secure_cookies(state.config)
     previous_token = read_token(request, secure)
     async with session.begin():
         organization = Organization(name=registration.organization_name)
@@ -117,7 +105,7 @@ async def login(
     state: AppStateDependency,
     session: SessionDependency,
 ) -> SignedIn:
-    secure = state.config.environment != "development"
+    secure = secure_cookies(state.config)
     previous_token = read_token(request, secure)
     async with session.begin():
         result = await session.exec(
@@ -176,14 +164,8 @@ async def logout(
     await revoke_session(session, identity.token)
     await session.commit()
 
-    secure = state.config.environment != "development"
+    secure = secure_cookies(state.config)
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
-    response.delete_cookie(
-        key=cookie_name(secure),
-        path="/",
-        secure=secure,
-        httponly=True,
-        samesite="lax",
-    )
+    delete_session_cookie(response, secure)
     pr("Session revocation committed", "auth.logout.succeeded")
     return response

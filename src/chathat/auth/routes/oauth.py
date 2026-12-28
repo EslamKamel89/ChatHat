@@ -10,17 +10,21 @@ from httpx2 import HTTPError
 from joserfc.errors import JoseError
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import col, delete
-from starlette.middleware.sessions import SessionMiddleware
 
-from chathat.auth.dependencies.identity import read_token, require_identity
+from chathat.auth.dependencies.identity import require_identity
 from chathat.auth.dependencies.request import CsrfProtectedIdentity
 from chathat.auth.models.google_flow import GoogleFlow
-from chathat.auth.routes.sessions import set_session_cookie
 from chathat.auth.services.authentication import (
     TOKEN_PATTERN,
     issue_session,
     revoke_session,
     session_digest,
+)
+from chathat.auth.services.cookies import (
+    install_google_flow_cookie,
+    read_token,
+    secure_cookies,
+    set_session_cookie,
 )
 from chathat.auth.services.google_accounts import (
     link_google_account,
@@ -42,16 +46,8 @@ def install_google_oauth(app: FastAPI, config: Config) -> None:
     if not config.google_client_id:
         pr("Google OAuth settings absent", "auth.google.disabled")
         return
-    secure = config.environment != "development"
-    app.add_middleware(
-        SessionMiddleware,
-        secret_key=config.google_oauth_cookie_key.get_secret_value(),
-        session_cookie="chathat_google_flow",
-        max_age=FLOW_SECONDS,
-        path="/auth/google",
-        same_site="lax",
-        https_only=secure,
-    )
+    secure = secure_cookies(config)
+    install_google_flow_cookie(app, config, FLOW_SECONDS)
     oauth = OAuth()
     google = oauth.register(
         "google",

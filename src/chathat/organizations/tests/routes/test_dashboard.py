@@ -256,6 +256,56 @@ def test_concurrent_redemption_creates_one_account(dashboard: Dashboard) -> None
     )
 
 
+def test_landing_page_session_navigation(dashboard: Dashboard) -> None:
+    visitor = dashboard.browser()
+    public = visitor.get("/")
+    assert public.status_code == 200
+    assert public.headers["cache-control"] == "no-store"
+    assert 'href="/register"' in public.text
+    assert 'href="/sign-in"' in public.text
+    assert 'href="/dashboard/view"' not in public.text
+    assert "Coming soon" in public.text
+    for section in ("features", "how-it-works"):
+        assert f'href="#{section}"' in public.text
+        assert f'id="{section}"' in public.text
+
+    owner = dashboard.owner
+    home = owner.client.get("/")
+    assert home.status_code == 200
+    assert home.headers["cache-control"] == "no-store"
+    assert 'href="/dashboard/view"' in home.text
+    assert 'href="/register"' not in home.text
+    assert 'href="/sign-in"' not in home.text
+    assert "owner@example.com" not in home.text
+
+    visitor.cookies.update(owner.client.cookies)
+    logout = owner.client.post("/auth/logout", headers={"X-CSRF-Token": owner.csrf_token})
+    assert logout.status_code == 204
+    assert visitor.get("/").text == public.text
+    assert visitor.get(DASHBOARD).status_code == 401
+
+
+def test_registration_page_opens_owner_dashboard(dashboard: Dashboard) -> None:
+    browser = dashboard.browser()
+    assert 'href="/register"' in browser.get("/sign-in").text
+    page = browser.get("/register")
+    assert page.status_code == 200
+    assert page.headers["cache-control"] == "no-store"
+    assert 'href="/sign-in"' in page.text
+    assert 'data-json-endpoint="/auth/register"' in page.text
+    assert f'data-success-url="{DASHBOARD}"' in page.text
+    assert 'autocomplete="new-password"' in page.text
+    assert "data-form-error" in page.text
+    for field in ("organization_name", "email", "password"):
+        assert f'name="{field}"' in page.text
+
+    register_owner(browser, "maya@example.com", "Northstar")
+    home = browser.get(DASHBOARD)
+    assert home.status_code == 200
+    assert "maya@example.com" in home.text
+    assert 'hx-post="/dashboard/invitations"' in home.text
+
+
 def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
     dashboard: Dashboard,
 ) -> None:
@@ -269,6 +319,8 @@ def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
         assert page.headers["content-type"].startswith("text/html")
         assert page.headers["referrer-policy"] == "no-referrer"
         assert "/static/css/dashboard.css" in page.text
+        password_mode = "new-password" if path == ACCEPT else "current-password"
+        assert f'autocomplete="{password_mode}"' in page.text
 
     register_owner(dashboard.browser(), "other@example.com", "South")
     assert (
@@ -280,6 +332,7 @@ def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store"
     assert "member@example.com" in page.text
+    assert "Workspace access" in page.text
     assert 'hx-post="/dashboard/invitations"' not in page.text
     assert 'hx-get="/dashboard/members"' not in page.text
     assert recipient.get(MEMBERS).status_code == 403
@@ -298,7 +351,9 @@ def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
         ).status_code
         == 204
     )
-    assert 'hx-get="/dashboard/members"' in recipient.get(DASHBOARD).text
+    directory_page = recipient.get(DASHBOARD)
+    assert 'hx-get="/dashboard/members"' in directory_page.text
+    assert "Workspace access" not in directory_page.text
 
     fragment = recipient.get(MEMBERS, headers={"HX-Request": "true"})
     assert fragment.status_code == 200

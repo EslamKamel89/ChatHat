@@ -4,10 +4,12 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from chathat.auth.models.session import AuthSession
 from chathat.auth.models.user import User
-from chathat.auth.services.authentication import TOKEN_PATTERN, session_digest
+from chathat.auth.services.authentication import session_digest
+from chathat.auth.services.cookies import read_token, secure_cookies
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.state import AppStateDependency
 from chathat.core.utils.debug import pr
@@ -22,24 +24,7 @@ class Identity:
     token: str
 
 
-def cookie_name(secure: bool) -> str:
-    return "__Host-chathat_session" if secure else "chathat_session"
-
-
-def read_token(request: Request, secure: bool) -> str | None:
-    token = request.cookies.get(cookie_name(secure))
-    return token if token and TOKEN_PATTERN.fullmatch(token) else None
-
-
-async def require_identity(
-    request: Request,
-    state: AppStateDependency,
-    session: SessionDependency,
-):
-    token = read_token(request, state.config.environment != "development")
-    if not token:
-        pr("Session cookie missing or malformed", "auth.session.rejected")
-        raise HTTPException(status_code=401, detail="Sign in required")
+async def find_session_user(session: AsyncSession, token: str) -> User | None:
     result = await session.exec(
         select(User)
         .join(
@@ -51,7 +36,27 @@ async def require_identity(
             col(AuthSession.expires_at) > datetime.now(timezone.utc),
         )
     )
-    user = result.one_or_none()
+    return result.one_or_none()
+
+
+async def has_active_session(request: Request, state: AppStateDependency) -> bool:
+    token = read_token(request, secure_cookies(state.config))
+    if not token or state.database is None:
+        return False
+    async with state.database.sessions() as session:
+        return await find_session_user(session, token) is not None
+
+
+async def require_identity(
+    request: Request,
+    state: AppStateDependency,
+    session: SessionDependency,
+):
+    token = read_token(request, secure_cookies(state.config))
+    if not token:
+        pr("Session cookie missing or malformed", "auth.session.rejected")
+        raise HTTPException(status_code=401, detail="Sign in required")
+    user = await find_session_user(session, token)
     if user is None or user.id is None:
         pr("No active session matched", "auth.session.rejected")
         raise HTTPException(status_code=401, detail="Sign in required")

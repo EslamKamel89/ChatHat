@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Create account · ChatHat{% endblock %}
+{% block intro %}A shared home for your team’s chatbots.{% endblock %}
+{% block content %}
+<h1 class="text-4xl font-bold tracking-tight">Create your account</h1>
+<p class="mt-3 text-base-content/75">Set up a new workspace for your team.</p>
+<form class="mt-9 grid gap-5" method="post" action="/auth/register" data-json-endpoint="/auth/register" data-success-url="/dashboard/view">
+  <label class="grid gap-2 text-sm font-medium">Organization name
+    <input class="input h-12 w-full rounded-xl font-normal focus:outline-primary" type="text" name="organization_name"
+           autocomplete="organization" placeholder="Your organization" maxlength="200" required>
+  </label>
+  <label class="grid gap-2 text-sm font-medium">Email address
+    <input class="input h-12 w-full rounded-xl font-normal focus:outline-primary" type="email" name="email"
+           autocomplete="username" placeholder="you@company.com" required>
+  </label>
+  <label class="grid gap-2 text-sm font-medium">Password
+    <input class="input h-12 w-full rounded-xl font-normal focus:outline-primary" type="password" name="password"
+           autocomplete="new-password" placeholder="At least 6 characters" minlength="6" maxlength="256" required>
+  </label>
+  <button class="btn btn-primary mt-2 h-12 rounded-xl text-base" type="submit">Create account <span aria-hidden="true">→</span></button>
+  <p class="text-sm text-error" role="alert" data-form-error hidden></p>
+</form>
+<p class="mt-6 text-center text-sm text-base-content/75">
+  Already have an account? <a href="/sign-in" class="link link-primary font-semibold">Sign in</a>
+</p>
+{% endblock %}

@@ -1,7 +1,8 @@
-<div class="grid gap-2" data-invitation-result>
-  <p>Share this single-use link with the recipient. It expires in 48 hours.</p>
-  <label class="grid gap-1">Invitation link
-    <input class="input w-full" type="text" readonly value="{{ invitation_path }}" data-invitation-link>
+<div class="grid gap-3 rounded-2xl bg-base-200 p-4" data-invitation-result>
+  <p class="font-semibold">Invitation ready</p>
+  <p class="text-base-content/75">Share this single-use link only with the recipient. It expires in 48 hours.</p>
+  <label class="grid min-w-0 gap-2 font-medium">Invitation link
+    <input class="input w-full rounded-xl bg-base-100 focus:outline-primary" type="text" readonly value="{{ invitation_path }}" data-invitation-link>
   </label>
-  <button type="button" class="btn btn-outline self-start" data-copy-invitation>Copy link</button>
+  <button type="button" class="btn btn-primary rounded-xl" data-copy-invitation>Copy link</button>
 </div>

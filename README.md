@@ -28,6 +28,7 @@
 | [Overall progress](docs/progress-documentation/progress.md) | All phases, completed steps, task counts and next step. Update alongside every authorized phase progress change. |
 | [Phase 01 progress tracker](docs/progress-documentation/phase_01/phase_1.md) | Task status, completion dates, evidence, notes, and phase exit criteria. |
 | [Phase 02 progress tracker](docs/progress-documentation/phase_02/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
+| [Phase 01 and 02 review](docs/progress-documentation/review/plan.md) | Five guided code walkthroughs from application startup through Google sign-in. |
 
 ## Development approach
 
@@ -55,7 +56,9 @@ docker compose -f compose.yaml -f compose.dev.yaml exec api python -m alembic up
 docker compose -f compose.yaml -f compose.dev.yaml exec api python -m alembic current
 ```
 
-Open `http://127.0.0.1:8000/sign-in` to sign in with a dashboard account.
+Open `http://127.0.0.1:8000/` for the public home page. Choose Get started to
+create a workspace at `/register` or sign in at `/sign-in`. Signed-in users see a
+dashboard link instead.
 Organization owners can create a 48-hour member or owner invitation and share
 the generated link directly with its recipient. The recipient sets a password
 and signs in with the invited email. The HTML dashboard lives at

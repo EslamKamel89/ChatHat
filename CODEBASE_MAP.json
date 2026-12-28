@@ -69,7 +69,7 @@
     "summary": "Repository instructions for direct implementation, developer batch review, architecture, developer diagnostics, safe execution, and navigation-index maintenance."
   },
   "README.md": {
-    "summary": "Project overview, documentation links, and containerized setup, migration, static check, test, and service commands."
+    "summary": "Project overview, documentation and review links, and containerized setup, migration, static check, test, and service commands."
   },
   "commands.md": {
     "summary": "Development Compose commands for startup, testing, shutdown, and Alembic migration management."
@@ -1754,7 +1754,7 @@
     "namespace": "chathat.organizations.tests.routes"
   },
   "src/chathat/organizations/tests/routes/test_dashboard.py": {
-    "summary": "Tests invitation lifecycle, atomic redemption, dashboard and HTMX permissions, and CSRF using disposable PostgreSQL.",
+    "summary": "Tests session-aware navigation, registration, invitation redemption, dashboard and HTMX permissions, and CSRF using disposable PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_dashboard",
     "functions": [
       {
@@ -1899,6 +1899,26 @@
       },
       {
         "name": "test_concurrent_redemption_creates_one_account",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_landing_page_session_navigation",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_registration_page_opens_owner_dashboard",
         "parameters": [
           {
             "name": "dashboard",
@@ -2388,24 +2408,6 @@
     "namespace": "chathat.auth.routes.sessions",
     "functions": [
       {
-        "name": "set_session_cookie",
-        "parameters": [
-          {
-            "name": "response",
-            "type": "Response"
-          },
-          {
-            "name": "token",
-            "type": "str"
-          },
-          {
-            "name": "secure",
-            "type": "bool"
-          }
-        ],
-        "returns": "None"
-      },
-      {
         "name": "register",
         "async": true,
         "parameters": [
@@ -2838,6 +2840,96 @@
       }
     ]
   },
+  "src/chathat/auth/services/cookies.py": {
+    "summary": "Manages session cookie security, naming, token reads, issuance, deletion and Google OAuth flow cookie middleware.",
+    "namespace": "chathat.auth.services.cookies",
+    "functions": [
+      {
+        "name": "secure_cookies",
+        "parameters": [
+          {
+            "name": "config",
+            "type": "Config"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "cookie_name",
+        "parameters": [
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "read_token",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "str | None"
+      },
+      {
+        "name": "set_session_cookie",
+        "parameters": [
+          {
+            "name": "response",
+            "type": "Response"
+          },
+          {
+            "name": "token",
+            "type": "str"
+          },
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "delete_session_cookie",
+        "parameters": [
+          {
+            "name": "response",
+            "type": "Response"
+          },
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "install_google_flow_cookie",
+        "parameters": [
+          {
+            "name": "app",
+            "type": "FastAPI"
+          },
+          {
+            "name": "config",
+            "type": "Config"
+          },
+          {
+            "name": "max_age",
+            "type": "int"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
   "src/chathat/auth/services/authentication.py": {
     "summary": "Hashes and verifies passwords, derives session and CSRF digests, and issues and revokes database sessions.",
     "namespace": "chathat.auth.services.authentication",
@@ -2934,32 +3026,38 @@
     ]
   },
   "src/chathat/auth/dependencies/identity.py": {
-    "summary": "Resolves dashboard identity from a current cookie-backed database session.",
+    "summary": "Verifies active sessions for public navigation and resolves authenticated dashboard identities.",
     "namespace": "chathat.auth.dependencies.identity",
     "functions": [
       {
-        "name": "cookie_name",
+        "name": "find_session_user",
+        "async": true,
         "parameters": [
           {
-            "name": "secure",
-            "type": "bool"
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "token",
+            "type": "str"
           }
         ],
-        "returns": "str"
+        "returns": "User | None"
       },
       {
-        "name": "read_token",
+        "name": "has_active_session",
+        "async": true,
         "parameters": [
           {
             "name": "request",
             "type": "Request"
           },
           {
-            "name": "secure",
-            "type": "bool"
+            "name": "state",
+            "type": "AppStateDependency"
           }
         ],
-        "returns": "str | None"
+        "returns": "bool"
       },
       {
         "name": "require_identity",
@@ -3496,11 +3594,14 @@
   "nginx/static/dashboard.js": {
     "summary": "Handles local dashboard forms, invitation links, Alpine disclosure state, and HTMX errors."
   },
+  "src/chathat/organizations/templates/landing.html": {
+    "summary": "Public home page with session-aware navigation, an example chat and planned chatbot features."
+  },
   "src/chathat/organizations/templates/base.html": {
-    "summary": "Shared dashboard layout loading same-origin scripts and styles."
+    "summary": "Shared branding, conversation illustration, authentication layout and same-origin dashboard assets."
   },
   "src/chathat/organizations/templates/dashboard.html": {
-    "summary": "Signed-in dashboard with permission-gated member loading and an owner invitation form."
+    "summary": "Team dashboard with permission-gated member loading, an access notice and owner invitations."
   },
   "src/chathat/organizations/templates/members.html": {
     "summary": "Permission-gated HTMX fragment listing organization members."
@@ -3511,13 +3612,48 @@
   "src/chathat/organizations/templates/accept_invitation.html": {
     "summary": "Password form for redeeming a single-use invitation link."
   },
+  "src/chathat/organizations/templates/register.html": {
+    "summary": "Workspace owner registration form that sends credentials to the registration API and opens the dashboard."
+  },
   "src/chathat/organizations/templates/sign_in.html": {
     "summary": "Password sign-in form for dashboard users."
   },
   "src/chathat/organizations/routes/dashboard.py": {
-    "summary": "Renders dashboard pages and fragments and exposes invitation issuance and redemption.",
+    "summary": "Renders the session-aware home page, registration, sign-in and dashboard views and handles invitation issuance and redemption.",
     "namespace": "chathat.organizations.routes.dashboard",
     "functions": [
+      {
+        "name": "register_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/register', response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "landing_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "signed_in",
+            "type": "Annotated[bool, Depends(has_active_session)]"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/', response_class=HTMLResponse)"
+        ]
+      },
       {
         "name": "sign_in_page",
         "async": true,

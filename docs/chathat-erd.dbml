@@ -1,7 +1,7 @@
 Project ChatHat {
   database_type: 'PostgreSQL'
   Note: '''
-  Shows the current checkout followed by proposed tables from the product spec and implementation plan. The current section includes the in-progress RBAC migration 0005. Planned types, columns and examples are illustrative.
+  Shows the current checkout followed by proposed tables from the product spec and implementation plan. The current section covers scoped roles (0005), audit events (0006) and owner invitations (0007). Planned types, columns and examples are illustrative.
   Example throughout: North Bicycle Studio (organization 42) publishes its Repair Desk bot, uploads a repair policy, and answers a visitor asking about a tune-up.
   Tenant-owned relationships use organization-scoped keys or validated tenant-owned parents. Every read and write still requires server-side authorization.
   Scalar foreign keys are inline. Composite keys are actual DBML references immediately after the source tables, with the participating columns documented inline. DBML also requires a separate reference for the existing session delete cascade.
@@ -9,7 +9,7 @@ Project ChatHat {
   '''
 }
 
-// CURRENT CHECKOUT — SQLModel and Alembic 0002 through 0005
+// CURRENT CHECKOUT — SQLModel and Alembic 0002 through 0007
 
 Table organizations {
   id integer [pk, increment, note: 'Tenant key. 42 identifies North Bicycle Studio across its accounts and resources.']
@@ -36,7 +36,7 @@ Table roles {
     `organization_id IS NULL OR organization_id > 0` [name: 'ck_roles_positive_organization_scope']
   }
 
-  Note: 'Current model and in-progress migration 0005. Maya can assign a shared reader preset or a studio-owned custom role. Shared grants still apply only within the assignee’s organization.'
+  Note: 'Current since migration 0005. Maya can assign a shared reader preset or a studio-owned custom role. Shared grants still apply only within the assignee’s organization.'
 }
 
 Table users {
@@ -114,6 +114,24 @@ Table google_oauth_flows {
   Note: 'Current one-time OAuth flow state. A verified callback consumes the flow before completing sign-in or linking.'
 }
 
+Table audit_events {
+  id bigint [pk, increment, note: 'Event identifier, e.g. 801 for Sam’s role assignment.']
+  organization_id integer [ref: > organizations.id, note: 'Target tenant 42 for a member assignment. NULL for an event with no tenant target.']
+  actor_user_id integer [note: 'Historical dashboard actor identifier, e.g. Maya 101. Empty for a staff action.']
+  actor_operator_id bigint [note: 'Reserved for future platform operator actions.']
+  action varchar(80) [not null, note: 'Action key, e.g. member.role_changed or invitation.created.']
+  target_kind varchar(80) [not null, note: 'Type of object affected, e.g. user or organization.']
+  target_id varchar(100) [not null, note: 'Historical target key, e.g. 102 for Sam. Its type is given by target_kind.']
+  details jsonb [not null, note: 'Small before/after snapshot, e.g. role 12 replaces an empty assignment. Excludes credentials.']
+  created_at timestamptz [not null, default: `now()`, note: 'Transaction start time.']
+
+  indexes {
+    organization_id [name: 'ix_audit_events_organization_id']
+  }
+
+  Note: 'Current since migration 0006. Records role and invitation changes. Actor and target IDs are historical values without foreign keys.'
+}
+
 // PLANNED — logical schema, subject to lesson and design decisions
 
 Enum availability_mode {
@@ -183,19 +201,6 @@ Table platform_operators {
   email varchar(320) [not null, unique, note: 'Staff account mailbox, e.g. operator@example.org. The operator authentication implementation is open.']
   permissions jsonb [not null, note: 'Staff permission grants. Manual plan provisioning is an example capability. Exact permission names are open.']
   Note: 'Planned. Separate staff identity for platform-only workflows under AUTH-010. It has no customer organization membership.'
-}
-
-Table audit_events {
-  id bigint [pk, increment, note: 'Event identifier, e.g. 801 for Sam’s role assignment.']
-  organization_id integer [ref: > organizations.id, note: 'Target tenant 42 for a member assignment or manual plan grant. NULL for an event with no tenant target.']
-  actor_user_id integer [note: 'Historical dashboard actor identifier, e.g. Maya 101. Empty for a staff action.']
-  actor_operator_id bigint [note: 'Historical staff actor identifier, e.g. 8. Empty for a customer action.']
-  action varchar(80) [not null, note: 'Action key, e.g. member.role_changed or plan.provisioned.']
-  target_kind varchar(80) [not null, note: 'Type of object affected, e.g. user or organization.']
-  target_id varchar(100) [not null, note: 'Historical target key, e.g. 102 for Sam. Its type is given by target_kind.']
-  details jsonb [not null, note: 'Small before/after snapshot, e.g. role 12 replaces an empty assignment. Excludes credentials.']
-  created_at timestamptz [not null, default: `now()`, note: 'Time the change and audit row are committed.']
-  Note: 'Planned. Records tenant permission changes and sensitive operator actions with their target. Actor and target identifiers can remain as historical values after account cleanup.'
 }
 
 Table industry_templates {

@@ -113,3 +113,4 @@ site/
 # Local agent scratch files (keep AGENTS.md and project docs tracked)
 .codex/tmp/
 .codex/cache/
+temp.md
