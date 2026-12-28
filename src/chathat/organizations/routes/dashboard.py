@@ -1,0 +1,105 @@
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, Request, Response
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import EmailStr
+from sqlmodel import col
+
+from chathat.auth.dependencies.identity import IdentityDependency
+from chathat.auth.dependencies.request import require_auth_request_header
+from chathat.auth.models.user import User
+from chathat.auth.routes.sessions import CredentialRoute
+from chathat.auth.services.authentication import csrf_token
+from chathat.core.dependencies.database import SessionDependency
+from chathat.core.dependencies.request import require_json
+from chathat.organizations.dependencies.rbac import (
+    MemberReader,
+    OwnerWriteIdentity,
+    has_permission,
+)
+from chathat.organizations.schemas.invitations import InvitationAcceptance
+from chathat.organizations.schemas.rbac import Permission
+from chathat.organizations.services.invitations import accept_invitation, issue_invitation
+from chathat.organizations.services.tenant_queries import tenant_users
+
+router = APIRouter()
+acceptance_router = APIRouter(route_class=CredentialRoute)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
+PAGE_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+}
+
+
+@router.get("/sign-in", response_class=HTMLResponse)
+async def sign_in_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "sign_in.html", headers=PAGE_HEADERS)
+
+
+@router.get("/invitations/accept", response_class=HTMLResponse)
+async def invitation_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "accept_invitation.html", headers=PAGE_HEADERS)
+
+
+@router.get("/dashboard/view", response_class=HTMLResponse)
+async def dashboard_page(
+    request: Request, identity: IdentityDependency, session: SessionDependency
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "dashboard.html",
+        {
+            "email": identity.email,
+            "is_owner": identity.is_owner,
+            "can_read_members": await has_permission(
+                identity, session, Permission.MEMBERS_READ
+            ),
+            "csrf": csrf_token(identity.token),
+        },
+        headers=PAGE_HEADERS,
+    )
+
+
+@router.get("/dashboard/members", response_class=HTMLResponse)
+async def member_fragment(
+    request: Request, identity: MemberReader, session: SessionDependency
+) -> HTMLResponse:
+    members = (await session.exec(tenant_users(identity).order_by(col(User.id)))).all()
+    return templates.TemplateResponse(
+        request, "members.html", {"members": members}, headers=PAGE_HEADERS
+    )
+
+
+@router.post("/dashboard/invitations", status_code=201, response_class=HTMLResponse)
+async def create_invitation(
+    request: Request,
+    identity: OwnerWriteIdentity,
+    session: SessionDependency,
+    email: Annotated[EmailStr, Form(max_length=320)],
+    is_owner: Annotated[bool, Form()] = False,
+) -> HTMLResponse:
+    token = await issue_invitation(session, identity, email, is_owner)
+    return templates.TemplateResponse(
+        request,
+        "invitation_created.html",
+        {"invitation_path": f"/invitations/accept#{token}"},
+        status_code=201,
+        headers=PAGE_HEADERS,
+    )
+
+
+@acceptance_router.post(
+    "/invitations/accept",
+    status_code=204,
+    dependencies=[Depends(require_auth_request_header), Depends(require_json)],
+)
+async def redeem_invitation(
+    payload: InvitationAcceptance, session: SessionDependency
+) -> Response:
+    await accept_invitation(session, payload)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

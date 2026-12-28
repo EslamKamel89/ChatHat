@@ -52,6 +52,13 @@ docker compose -f compose.yaml -f compose.dev.yaml exec api python -m alembic up
 docker compose -f compose.yaml -f compose.dev.yaml exec api python -m alembic current
 ```
 
+Open `http://127.0.0.1:8000/sign-in` to sign in with a dashboard account.
+Organization owners can create a 48-hour member or owner invitation and share
+the generated link directly with its recipient. The recipient sets a password
+and signs in with the invited email. The HTML dashboard lives at
+`/dashboard/view`. Rebuild Nginx after changing dashboard template classes or
+frontend dependencies so the compiled stylesheet includes those changes.
+
 Run static checks and pytest inside the API container:
 
 ```sh

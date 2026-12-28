@@ -9,6 +9,8 @@ from chathat.core.database.sessions import create_database
 from chathat.core.routes.health import router as health_router
 from chathat.core.settings.config import Config
 from chathat.core.utils.debug import pr
+from chathat.organizations.routes.dashboard import acceptance_router
+from chathat.organizations.routes.dashboard import router as dashboard_router
 from chathat.organizations.routes.rbac import router as organization_rbac_router
 
 
@@ -28,6 +30,8 @@ def create_app(*, config: Config | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(auth_credentials_router)
     app.include_router(organization_rbac_router)
+    app.include_router(dashboard_router)
+    app.include_router(acceptance_router)
     install_google_oauth(app, resolved_config)
     pr({"database_configured": database is not None}, "app.configured")
     return app

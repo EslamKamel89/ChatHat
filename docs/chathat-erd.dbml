@@ -72,6 +72,7 @@ Table invitations {
   invited_by_user_id integer [not null, note: 'Second half of the issuer FK. Maya (101) must belong to tenant 42.']
   token_digest varchar(64) [not null, unique, note: 'Digest of the one-time token sent to Sam. Only the digest is stored.']
   email varchar(320) [not null, note: 'Invited mailbox, e.g. sam@northbikes.example.']
+  is_owner boolean [not null, default: false, note: 'True when acceptance creates an organization owner. Existing invitations default to member access.']
   expires_at timestamptz [not null, note: 'Cutoff after which Sam must obtain a new invitation.']
   accepted_at timestamptz [note: 'NULL until Sam accepts. A timestamp records acceptance.']
   created_at timestamptz [not null, default: `now()`, note: 'When Maya issued the invitation.']
@@ -81,7 +82,7 @@ Table invitations {
     organization_id [name: 'ix_invitations_organization_id']
   }
 
-  Note: 'Current persistence model. The planned invitation workflow lets Maya add Sam to the studio.'
+  Note: 'Owners can issue an expiring, single-use invitation link for an owner or a member.'
 }
 Ref fk_invitations_organization_id_invited_by_user_id: invitations.(organization_id, invited_by_user_id) > users.(organization_id, id)
 

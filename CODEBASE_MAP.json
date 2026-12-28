@@ -27,13 +27,13 @@
     "summary": "Development Compose overrides for Nginx, reloadable API source, mounted migrations, optional Google sign-in, pgAdmin, and isolated test PostgreSQL."
   },
   "compose.yaml": {
-    "summary": "API, Nginx, and PostgreSQL/pgvector services with readiness dependencies, health checks, persistent database storage, proxy assets, and network addressing."
+    "summary": "Builds and runs the API and Nginx dashboard assets alongside PostgreSQL with health checks and persistent database storage."
   },
   "dockerfiles/Dockerfile.api": {
     "summary": "Builds the non-root API image with locked dependencies, packaged Alembic configuration and migrations, and the Uvicorn application-factory command."
   },
   "nginx/default.conf": {
-    "summary": "Resolves the API upstream through Docker DNS, proxies HTTP with replaced forwarding headers, serves static assets, and configures body limits and streaming timeouts."
+    "summary": "Serves static and compiled dashboard assets and proxies application requests to the internal API."
   },
   "nginx/static/site.css": {
     "summary": "Public stylesheet declaring support for light and dark color schemes."
@@ -601,7 +601,7 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory wiring database resources, health, authentication, and organization RBAC routes.",
+    "summary": "Application factory wiring database resources, health, authentication, organization RBAC, invitations, and dashboard routes.",
     "namespace": "chathat.main",
     "functions": [
       {
@@ -1409,6 +1409,25 @@
         "returns": "Identity"
       },
       {
+        "name": "has_permission",
+        "async": true,
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "Identity"
+          },
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "permission",
+            "type": "Permission"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
         "name": "require_permission",
         "parameters": [
           {
@@ -1856,7 +1875,7 @@
     ]
   },
   "src/chathat/organizations/models/invitation.py": {
-    "summary": "Recipient-bound organization invitation with a unique token digest and tenant-scoped issuer relationship.",
+    "summary": "Tenant invitation bound to a recipient and issuer, with a single-use token digest, expiry, and owner or member access.",
     "namespace": "chathat.organizations.models.invitation",
     "classes": [
       {
@@ -1890,6 +1909,11 @@
             "name": "email",
             "type": "str",
             "default": "Field(max_length=320)"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool",
+            "default": "Field(default=False, sa_column_kwargs={'server_default': false()})"
           },
           {
             "name": "expires_at",
@@ -2143,6 +2167,10 @@
         "async": true,
         "parameters": [
           {
+            "name": "request",
+            "type": "Request"
+          },
+          {
             "name": "response",
             "type": "Response"
           },
@@ -2151,9 +2179,9 @@
             "type": "IdentityDependency"
           }
         ],
-        "returns": "SignedIn",
+        "returns": "SignedIn | RedirectResponse",
         "decorators": [
-          "router.get('/dashboard')"
+          "router.get('/dashboard', response_model=SignedIn)"
         ]
       },
       {
@@ -3145,6 +3173,247 @@
             "type": "URL"
           }
         ],
+        "returns": "None"
+      }
+    ]
+  },
+  "dockerfiles/Dockerfile.nginx": {
+    "summary": "Builds locked Tailwind and daisyUI styles and bundles same-origin HTMX and Alpine.js assets into Nginx."
+  },
+  "frontend/package.json": {
+    "summary": "Pins the dashboard stylesheet build and browser libraries."
+  },
+  "frontend/package-lock.json": {
+    "summary": "Locks transitive dashboard build and browser dependencies."
+  },
+  "frontend/dashboard.css": {
+    "summary": "Tailwind input that scans Jinja templates and enables daisyUI components."
+  },
+  "nginx/static/dashboard.js": {
+    "summary": "Handles local dashboard forms, invitation links, Alpine disclosure state, and HTMX errors."
+  },
+  "src/chathat/organizations/templates/base.html": {
+    "summary": "Shared dashboard layout loading same-origin scripts and styles."
+  },
+  "src/chathat/organizations/templates/dashboard.html": {
+    "summary": "Signed-in dashboard with permission-gated member loading and an owner invitation form."
+  },
+  "src/chathat/organizations/templates/members.html": {
+    "summary": "Permission-gated HTMX fragment listing organization members."
+  },
+  "src/chathat/organizations/templates/invitation_created.html": {
+    "summary": "HTMX result displaying the newly issued invitation link."
+  },
+  "src/chathat/organizations/templates/accept_invitation.html": {
+    "summary": "Password form for redeeming a single-use invitation link."
+  },
+  "src/chathat/organizations/templates/sign_in.html": {
+    "summary": "Password sign-in form for dashboard users."
+  },
+  "src/chathat/organizations/routes/dashboard.py": {
+    "summary": "Renders dashboard pages and fragments and exposes invitation issuance and redemption.",
+    "namespace": "chathat.organizations.routes.dashboard",
+    "functions": [
+      {
+        "name": "sign_in_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/sign-in', response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "invitation_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/invitations/accept', response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "dashboard_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/dashboard/view', response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "member_fragment",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "MemberReader"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/dashboard/members', response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "create_invitation",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "OwnerWriteIdentity"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "email",
+            "type": "Annotated[EmailStr, Form(max_length=320)]"
+          },
+          {
+            "name": "is_owner",
+            "type": "Annotated[bool, Form()]",
+            "default": "False"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.post('/dashboard/invitations', status_code=201, response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "redeem_invitation",
+        "async": true,
+        "parameters": [
+          {
+            "name": "payload",
+            "type": "InvitationAcceptance"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "Response",
+        "decorators": [
+          "acceptance_router.post('/invitations/accept', status_code=204, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
+        ]
+      }
+    ]
+  },
+  "src/chathat/organizations/schemas/invitations.py": {
+    "summary": "Validates the token and password submitted when redeeming an invitation.",
+    "namespace": "chathat.organizations.schemas.invitations",
+    "classes": [
+      {
+        "name": "InvitationAcceptance",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "token",
+            "type": "Annotated[SecretStr, Field(min_length=43, max_length=43)]"
+          },
+          {
+            "name": "password",
+            "type": "Annotated[SecretStr, Field(min_length=6, max_length=256)]"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/organizations/services/invitations.py": {
+    "summary": "Issues and redeems expiring invitations with tenant-bound account creation and audit events.",
+    "namespace": "chathat.organizations.services.invitations",
+    "functions": [
+      {
+        "name": "issue_invitation",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "identity",
+            "type": "Identity"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "accept_invitation",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "payload",
+            "type": "InvitationAcceptance"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "migrations/versions/0007_invitation_owner.py": {
+    "summary": "Persists invitation owner access with a member default for historical rows.",
+    "namespace": "migrations.versions.0007_invitation_owner",
+    "functions": [
+      {
+        "name": "upgrade",
+        "returns": "None"
+      },
+      {
+        "name": "downgrade",
         "returns": "None"
       }
     ]

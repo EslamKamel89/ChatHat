@@ -4,7 +4,7 @@ from typing import Any, TypeVar
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.params import Depends
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col, select
@@ -190,9 +190,18 @@ async def login(
     )
 
 
-@router.get("/dashboard")
-async def dashboard(response: Response, identity: IdentityDependency) -> SignedIn:
+@router.get("/dashboard", response_model=SignedIn)
+async def dashboard(
+    request: Request, response: Response, identity: IdentityDependency
+) -> SignedIn | RedirectResponse:
+    if "text/html" in request.headers.get("accept", ""):
+        return RedirectResponse(
+            "/dashboard/view",
+            status_code=303,
+            headers={"Cache-Control": "no-store", "Vary": "Accept"},
+        )
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Vary"] = "Accept"
     pr("Authenticated session accepted", "auth.dashboard.succeeded")
     return SignedIn(
         user_id=identity.user_id,

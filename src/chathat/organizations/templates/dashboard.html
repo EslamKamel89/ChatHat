@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · ChatHat{% endblock %}
+{% block header %}
+<form method="post" action="/auth/logout" data-json-endpoint="/auth/logout" data-success-url="/sign-in" data-csrf="{{ csrf }}">
+  <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
+  <p data-form-error role="alert" hidden></p>
+</form>
+{% endblock %}
+{% block content %}
+<h1 class="text-3xl font-semibold tracking-tight">Dashboard</h1>
+<p class="mt-2 text-sm">{{ email }}</p>
+<div class="mt-8 grid gap-5 md:grid-cols-2">
+  {% if can_read_members %}
+  <section class="card border border-base-300 bg-base-100" aria-labelledby="members-title">
+    <div class="card-body">
+      <h2 id="members-title" class="card-title">Members</h2>
+      <button class="btn btn-outline self-start" type="button" hx-get="/dashboard/members"
+              hx-target="#member-list">Load members</button>
+      <div id="member-list" aria-live="polite"></div>
+    </div>
+  </section>
+  {% endif %}
+  {% if is_owner %}
+  <section class="card border border-base-300 bg-base-100" aria-labelledby="invite-title" x-data="disclosure">
+    <div class="card-body">
+      <h2 id="invite-title" class="card-title">Invitations</h2>
+      <button class="btn btn-primary self-start" type="button" x-on:click="toggle"
+              x-bind:aria-expanded="open" aria-controls="invitation-form">Invite someone</button>
+      <form id="invitation-form" class="grid gap-3" x-show="open" method="post"
+            action="/dashboard/invitations" hx-post="/dashboard/invitations"
+            hx-target="#invitation-result" hx-headers='{{ {"X-CSRF-Token": csrf} | tojson }}'>
+        <label class="grid gap-1">Email address
+          <input class="input w-full" name="email" type="email" maxlength="320" required>
+        </label>
+        <label class="grid gap-1">Access
+          <select class="select w-full" name="is_owner">
+            <option value="false">Member</option>
+            <option value="true">Owner</option>
+          </select>
+        </label>
+        <button class="btn btn-primary self-start" type="submit">Create invite link</button>
+      </form>
+      <div id="invitation-result" aria-live="polite"></div>
+    </div>
+  </section>
+  {% endif %}
+</div>
+<p id="dashboard-error" class="mt-4 text-error" role="alert" hidden></p>
+{% endblock %}

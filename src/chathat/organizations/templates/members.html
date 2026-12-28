@@ -1,0 +1,8 @@
+<ul class="divide-y divide-base-300" aria-label="Organization members">
+  {% for member in members %}
+  <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+    <span>{{ member.email }}</span>
+    <span class="badge badge-outline">{{ 'Owner' if member.is_owner else 'Member' }}</span>
+  </li>
+  {% endfor %}
+</ul>

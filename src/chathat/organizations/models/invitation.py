@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import ForeignKeyConstraint
+from sqlalchemy import ForeignKeyConstraint, false
 from sqlmodel import DateTime, Field, Relationship, SQLModel
 
 from chathat.auth.models.user import User
@@ -29,6 +29,7 @@ class Invitation(SQLModel, table=True):
     invited_by_user_id: int = Field(nullable=False)
     token_digest: str = Field(max_length=64, unique=True)
     email: str = Field(max_length=320)
+    is_owner: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
     expires_at: datetime = Field(sa_type=DateTime(timezone=True), nullable=False)
     accepted_at: datetime | None = Field(
         default=None,

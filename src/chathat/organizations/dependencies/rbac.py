@@ -3,7 +3,8 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import and_
-from sqlmodel import col, select
+from sqlmodel import col
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from chathat.auth.dependencies.identity import Identity, IdentityDependency
 from chathat.auth.dependencies.request import CsrfProtectedIdentity
@@ -30,6 +31,29 @@ def require_owner_write(identity: CsrfProtectedIdentity) -> Identity:
     return check_owner(identity)
 
 
+async def has_permission(
+    identity: Identity, session: AsyncSession, permission: Permission
+) -> bool:
+    if identity.is_owner:
+        return True
+    query = (
+        assignable_roles(identity)
+        .join(
+            User,
+            and_(
+                col(User.role_scope_id) == col(Role.scope_id),
+                col(User.role_id) == col(Role.id),
+            ),
+        )
+        .where(
+            col(User.id) == identity.user_id,
+            col(User.organization_id) == identity.organization_id,
+        )
+    )
+    role = (await session.exec(query)).one_or_none()
+    return role is not None and permission.value in role.permissions
+
+
 def require_permission(
     permission: Permission,
 ) -> Callable[[Identity, SessionDependency], Awaitable[Identity]]:
@@ -37,34 +61,7 @@ def require_permission(
         identity: IdentityDependency,
         session: SessionDependency,
     ) -> Identity:
-        if identity.is_owner:
-            return identity
-        """
-        SELECT r.*
-        FROM roles AS r
-        INNER JOIN users AS u
-            ON u.role_scope_id = r.scope_id
-        AND u.role_id = r.id
-        WHERE r.scope_id IN (0, :organization_id)
-        AND u.id = :user_id
-        AND u.organization_id = :organization_id;
-        """
-        query = (
-            assignable_roles(identity)
-            .join(
-                User,
-                and_(
-                    col(User.role_scope_id) == col(Role.scope_id),
-                    col(User.role_id) == col(Role.id),
-                ),
-            )
-            .where(
-                col(User.id) == identity.user_id,
-                col(User.organization_id) == identity.organization_id,
-            )
-        )
-        role = (await session.exec(query)).one_or_none()
-        if role is None or permission.value not in role.permissions:
+        if not await has_permission(identity, session, permission):
             pr(permission.value, title="rbac.permission.denied")
             raise HTTPException(403, "Permission required")
         return identity

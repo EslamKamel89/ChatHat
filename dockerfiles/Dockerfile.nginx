@@ -1,0 +1,13 @@
+FROM node:22-bookworm-slim AS dashboard
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./frontend/
+RUN npm --prefix frontend ci
+COPY frontend/dashboard.css ./frontend/
+COPY src/chathat/organizations/templates ./src/chathat/organizations/templates
+RUN mkdir /assets \
+    && frontend/node_modules/.bin/tailwindcss -i frontend/dashboard.css -o /assets/dashboard.css --minify \
+    && cp frontend/node_modules/htmx.org/dist/htmx.min.js /assets/htmx.js \
+    && cp frontend/node_modules/@alpinejs/csp/dist/cdn.min.js /assets/alpine.js
+
+FROM nginx:1.28-alpine
+COPY --from=dashboard /assets/ /srv/chathat/dashboard-assets/

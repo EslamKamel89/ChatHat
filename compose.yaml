@@ -18,7 +18,9 @@ services:
       db:
         condition: service_healthy
   nginx:
-    image: nginx:1.28-alpine
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.nginx
     depends_on:
       api:
         condition: service_healthy

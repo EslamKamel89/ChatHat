@@ -95,4 +95,13 @@ P02-I05, Invitation and dashboard shell, is next.
 
 ## P02-I05 · Invitation and dashboard shell
 
+Verified on 2026-12-28. Owners share a single-use, 48-hour link directly with the recipient. Acceptance creates a password account in the issuing organization with the access level stored on the invitation. A member starts with no custom role. Issuing and accepting invitations produce audit events. Migration 0007 keeps existing invitations at member access.
+
+The dashboard serves Jinja pages and HTMX fragments, with Alpine.js for local disclosure state and Tailwind/daisyUI styles. Nginx serves the compiled assets and browser libraries from the same origin. Browser visits to the authenticated dashboard use the HTML view, and JSON session clients can still read the existing session endpoint.
+
+- Container Ruff and mypy passed. An isolated PostgreSQL smoke run verified owner and member acceptance, expired and reused links, existing account conflicts, CSRF and role checks, audit records, and Nginx asset delivery. Alembic upgrade, downgrade and re-upgrade passed with no schema drift.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q --disable-warnings` reported 79 passed and 61 warnings.
+
+The smoke run checked HTTP responses and Nginx asset delivery. Browser interactions with Alpine.js, HTMX, and the clipboard still need end-to-end verification. P02-T05 will add repeatable invitation lifecycle, HTML, and CSRF coverage.
+
 ## P02-T05 · Invitation and dashboard shell tests
