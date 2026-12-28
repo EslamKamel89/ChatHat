@@ -1,0 +1,4 @@
+interface:
+  display_name: "03 · Simplify Batch"
+  short_description: "Simplify the latest batch without changing its behavior"
+  default_prompt: "Use $simplify-batch to simplify this unstaged ChatHat batch and verify the result."

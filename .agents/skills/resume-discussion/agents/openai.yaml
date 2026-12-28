@@ -1,0 +1,4 @@
+interface:
+  display_name: "09 · Resume Discussion"
+  short_description: "Rebuild the project and progress index from the checkout"
+  default_prompt: "Use $resume-discussion to reconcile this handoff with the checkout, index the current project and progress, and report the next action."

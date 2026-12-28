@@ -1,20 +1,18 @@
-# ChatHat — Implementation Curriculum and Phase Plan
+# ChatHat — Implementation Plan
 
-> **Status:** Proposed implementation curriculum; implementation progress is tracked separately.  
-> **Baseline** `docs/chathat-spec.md` v0.4.4, including TECH-014–TECH-015, Q001–Q061, and INFRA-001–INFRA-006.\
+> **Status:** Phased development plan. Progress is tracked separately.
+> **Baseline** `docs/chathat-spec.md` v0.4.6, including TECH-014–TECH-015, Q001–Q061, and INFRA-001–INFRA-006.\
 > **Repository:** https://github.com/EslamKamel89/ChatHat  
 > **Created:** 2026-11-08  
 > **Repository inspection:** On 2026-11-08, the repository contained documentation including `docs/chathat-spec.md` and `docs/chathat-implementation-plan.md`; no application code was present in the inspected tree.
 
-## Teaching contract
+## Development contract
 
-Each feature is delivered as a strict **implementation lesson immediately followed by a pytest lesson**. Do not start another implementation lesson until its paired tests pass. The instructor teaches by incrementally typing production-quality code and explaining *why* each significant construct exists, what executes at runtime, how data moves, failure behavior, and trade-offs. Avoid unexplained code dumps and elementary Python/FastAPI introductions.
+Follow the [development workflow](development-workflow.md). Codex implements each step directly, writes and runs deterministic pytest coverage, and presents each verified batch for developer review before staging. Inspect the checkout and actual test results for implementation state. The specification governs requirements and this plan governs order.
 
-Each **implementation lesson** must include: purpose and prerequisite contracts; precise files to create/edit; incremental code chunks; explanations of imports, annotations, dependencies, async boundaries, transactions and lifecycle where relevant; one runnable demonstration; design alternatives; and a short change summary. Show complete final code only when necessary to make the increment runnable. Never silently modify files or infer repository state: inspect the current checkout's relevant source, tests, and documentation before each lesson. The current codebase and observed test results are the single source of truth for implementation state; the specification controls requirements and this plan controls lesson order. Do not require GitHub inspection to establish implementation state.
+Use real PostgreSQL/pgvector, Redis and Celery when verifying their behavior. Mock external providers. Include permission failures, boundaries, rollback and tenant isolation where relevant.
 
-Each **testing lesson** must include: the contract from the previous lesson; pytest fixture design; unit vs integration test rationale; happy path, important negative paths, permissions and boundary cases; executable tests; exact commands and expected results; and an explanation of what each assertion proves. Use real PostgreSQL/pgvector, Redis and Celery for relevant integration tests rather than substituting mocks for critical boundaries. Use mocks/fakes only at genuine external ports (LLM, OAuth, payment providers, object storage where appropriate). Tests must be deterministic, independent and safe to rerun.
-
-**Naming:** `Pxx-Iyy` = implementation; `Pxx-Tyy` = its immediately following test lesson. A phase is complete only after all paired tests pass, migrations work from a clean database, and the phase's end-to-end increment is demonstrable.
+**Naming:** `Pxx-Iyy` = implementation; `Pxx-Tyy` = its immediately following test task. A phase is complete only after all paired tests pass, migrations work from a clean database, and the phase's end-to-end increment is demonstrable.
 
 **Container execution contract:** All development and production services run under Docker Compose. Nginx is a separate Compose service and the only public HTTP entry point; FastAPI runs behind it. Introduce the Dockerfile, base/dev Compose files, Nginx and PostgreSQL/pgvector in Phase 01. Add Redis/Celery when needed in Phase 05, and Celery Beat when scheduled jobs first require it. Tests and Alembic run in containers; production uses a Compose override, TLS, persistent data, backups, and hardened network exposure.
 
@@ -26,9 +24,9 @@ Each **testing lesson** must include: the contract from the previous lesson; pyt
 
 **Scope gates, not extra questionnaires:** Before implementing provider-specific integrations, select a compatible provider and validate contracts. Before production release, resolve payment eligibility, data protection, retention, operational budgets and measurable release thresholds. These do not block planning or the early phases.
 
-## Curriculum map
+## Phase map
 
-| Phase | Focus | Implementation lessons | Pytest lessons | Total |
+| Phase | Focus | Implementation tasks | Pytest tasks | Total |
 |---|---|---:|---:|---:|
 | 01 — Containerized application foundation | Organize FastAPI by feature and run it inside Docker Compose with Nginx, typed settings, PostgreSQL/pgvector, Alembic and pytest/CI. | 7 | 7 | 14 |
 | 02 — Organizations, identity and authorization | Establish shared-table multi-tenancy and secure organization-level access before introducing tenant-owned features. | 5 | 5 | 10 |
@@ -60,9 +58,9 @@ Use pytest with `TestClient` or `httpx.AsyncClient`/`ASGITransport` and an expli
 
 ### P01-I07 — Implement: Organize the application foundation by feature
 
-This pair runs after P01-T01 and before P01-I02. It uses new IDs so the original lesson references stay valid.
+This pair runs after P01-T01 and before P01-I02. It uses new IDs so the original task references stay valid.
 
-Move the health router to `src/chathat/core/routes/health.py` and its response schema to `src/chathat/core/schemas/health.py`, lifespan to `src/chathat/core/application/lifespan.py`, and the existing app tests to `src/chathat/core/tests/application/test_app.py`. Use `core/application/` for application-instance setup as described in its [README](../src/chathat/core/application/README.md), with `main.py` wiring those components into the factory. Adjust imports and remove the empty top-level API package after its health module moves. Keep `chathat.main:create_app` as the installed entry point and preserve the health and lifespan contracts. Update affected entries in [`CODEBASE_MAP.json`](../CODEBASE_MAP.json) within the authorized refactor scope; keep lesson status and verification evidence in the progress documents.
+Move the health router to `src/chathat/core/routes/health.py` and its response schema to `src/chathat/core/schemas/health.py`, lifespan to `src/chathat/core/application/lifespan.py`, and the existing app tests to `src/chathat/core/tests/application/test_app.py`. Use `core/application/` for application-instance setup as described in its [README](../src/chathat/core/application/README.md), with `main.py` wiring those components into the factory. Adjust imports and remove the empty top-level API package after its health module moves. Keep `chathat.main:create_app` as the installed entry point and preserve the health and lifespan contracts. Update affected entries in [`CODEBASE_MAP.json`](../CODEBASE_MAP.json) within the authorized refactor scope; keep task status and verification evidence in the progress documents.
 
 ### P01-T07 — Test: Verify feature-local test discovery and core behavior
 
@@ -176,7 +174,7 @@ Test entitlement checks, manual grants, authorization, audit records and downgra
 
 ### P03-I02 — Implement: Credit ledger and reservation state machine
 
-Implement append-only credit movements, available/reserved/consumed accounting, atomic reservations and idempotency keys.
+Implement append-only credit movements, available/reserved/consumed accounting, atomic reservations and idempotency keys. Accept validated credit amounts from trusted server-side callers. Keep usage conversion outside the ledger.
 
 ### P03-T02 — Test: Credit ledger and reservation state machine
 
@@ -184,11 +182,11 @@ Test concurrent reservations, insufficient funds, duplicate operations and invar
 
 ### P03-I03 — Implement: Credit settlement and period lifecycle
 
-Settle measured usage, release unused reservations, handle adjustments, period resets and recovery of stale reservations.
+Settle the credit charge supplied by pricing for measured usage, release unused reservations, handle adjustments, period resets and recovery of stale reservations.
 
 ### P03-T03 — Test: Credit settlement and period lifecycle
 
-Test exact settlement, failed calls, retries, rollover policy placeholders and crash-recovery paths.
+Test exact settlement, failed calls, retries, rollover policy placeholders and crash-recovery paths. Supply synthetic credit amounts without configuring rates. Verify that replaying a settled operation after a pricing change cannot reprice it or charge it twice.
 
 ## Phase 04 — Chatbot configuration and knowledge-base relationships
 
@@ -570,27 +568,21 @@ Run all pytest suites, Playwright browser tests, retrieval-quality evaluations, 
 ## Docker Compose execution contract
 
 - **Standard development:** `docker compose -f compose.yaml -f compose.dev.yaml up --build -d`; access the application through Nginx.
-- **Tests:** Run `pytest` inside a disposable application/test service with isolated test DB/Redis. Example command (final service names determined in Phase 01): `docker compose -f compose.yaml -f compose.dev.yaml -f compose.test.yaml run --rm api pytest`. Never point the test database at the development or production database.
+- **Tests:** Run `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v` against isolated databases on `test-db`. Run suites serially. Use isolated Redis resources when required. Never use development or production data.
 - **Migrations:** Run Alembic in the application container using a one-off command and explicit environment; production migrations are a controlled deployment step.
 - **Production:** `docker compose -f compose.yaml -f compose.prod.yaml ...` with Nginx as sole public HTTP ingress; no source bind mounts or development reload.
 - **Network:** Database, Redis, Celery and FastAPI ports stay internal in production. Nginx handles HTTP routing, static assets, TLS and SSE proxy settings.
 - **Progressive services:** Nginx/API/PostgreSQL start in Phase 01; Redis/Celery join when ingestion starts; Celery Beat joins when periodic scheduling is implemented.
-- **Testing discipline:** Each implementation lesson is immediately followed by pytest verification of the implemented behavior, including container/network contracts where relevant. Supplementary `docker compose config`, `nginx -t`, and deployment shell checks do not replace pytest.
+- **Testing discipline:** Each implementation task is immediately followed by pytest verification of the implemented behavior, including container/network contracts where relevant. Supplementary `docker compose config`, `nginx -t`, and deployment shell checks do not replace pytest.
 
-## Recommended lesson execution protocol
+## Step execution
 
-1. Inspect current repository files and relevant specification requirements; state what already exists.
-2. Explain the feature contract and the smallest runnable vertical increment.
-3. Type implementation in small logical sections; explain execution and why each choice was made.
-4. Run the implementation demonstration and note failure/rollback behavior.
-5. Immediately teach the paired pytest lesson; run its tests and fix defects before proceeding.
-6. Record changed files, commands, acceptance criteria, and any open implementation decisions; avoid automatic repo writes unless authorized.
-7. End each phase with a demonstration and update implementation status based on actual tests, not assumption.
+Prepare a checkpoint with acceptance criteria and an original Git tree. Implement, simplify and test each batch. Demonstrate success and failure, review the actual diff and obtain confirmation. Verify the complete checkpoint independently. Close paired pytest requirements and demonstrate the phase outcome before advancing. Record verified progress only when authorized.
 
 ## Critical dependencies and design checkpoints
 
 - **Before Phase 01:** Ensure Docker Engine with Docker Compose plugin is available. Host Python, PostgreSQL, Redis and Nginx are not prerequisites.
-- **Before Phase 03:** Choose a provisional internal credit conversion rule for development; keep it versioned/configurable, not hardcoded into business logic.
+- **Phase 03:** Q059 separates credit accounting from pricing. Build and test accounting with supplied credit amounts. Pricing policy remains OPEN. Obtain explicit approval before using any conversion rule for estimates or actual charges. Keep approved rules configurable and versioned.
 - **Before Phase 05:** Introduce Redis/Celery through Compose and select object storage and an embedding model, confirm dimensions/multilingual suitability and ingestion resource limits.
 - **Before Phase 06:** Select managed primary/fallback LLM providers and validate compatible response/usage contracts.
 - **Before Phase 07:** Run the LangGraph checkpoint contract spike first. Do not assume checkpoint replay, history storage, or transactions satisfy Q058/Q061 without verification; revise implementation design if tests reveal incompatibility.
@@ -616,7 +608,7 @@ Run all pytest suites, Playwright browser tests, retrieval-quality evaluations, 
 - All relevant existing tests remain green; no unrelated regression is accepted.
 - Database changes have migrations; operations that can retry are idempotent.
 - Secrets are never placed in client assets, test snapshots or logs.
-- Code and tests are understandable enough for the learner to explain the execution flow without memorizing implementation details.
+- Code and tests are understandable enough for the developer to explain the execution flow without memorizing implementation details.
 
 ## Revision history
 

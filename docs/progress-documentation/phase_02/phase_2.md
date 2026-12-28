@@ -1,7 +1,7 @@
 # Phase 02 — Organizations, identity and authorization: Progress Tracker
 
-> **Source of truth:** [Implementation plan](../chathat-implementation-plan.md#phase-02--organizations-identity-and-authorization), Phase 02.\
-> **Specification:** [ChatHat specification](../chathat-spec.md#3-organizations-authentication-and-authorization), section 3 (Organizations, authentication, and authorization).\
+> **Source of truth:** [Implementation plan](../../chathat-implementation-plan.md#phase-02--organizations-identity-and-authorization), Phase 02.\
+> **Specification:** [ChatHat specification](../../chathat-spec.md#3-organizations-authentication-and-authorization), section 3 (Organizations, authentication, and authorization).\
 > **Progress:** 10 / 10 lessons completed (100%).\
 > **Last reviewed:** 2026-12-28.
 
@@ -26,8 +26,10 @@ Record completed work after verification and link the relevant entry in the [Pha
 
 ## Completion rules
 
+These rules apply only to authorized updates. Follow the [development workflow](../../development-workflow.md) and obtain explicit developer authorization before editing this tracker or its phase notes.
+
 1. Follow the listed order. Each implementation lesson (`Ixx`) is immediately followed by its matching pytest lesson (`Txx`). Begin the next implementation lesson after the preceding test lesson passes.
-2. Update the status when work starts, finishes, becomes blocked, or is skipped at the user's request.
+2. Propose status changes when work starts, finishes, becomes blocked, or is skipped at the user’s request.
 3. For completed lessons, record the date and link to evidence in the phase notes. Include a commit or PR link, or the reproducible verification command and result.
 4. Calculate progress as **completed rows / 10** and keep the summary above synchronized with the table.
 5. Preserve prior outcomes and decisions in the phase notes when reopening a lesson.

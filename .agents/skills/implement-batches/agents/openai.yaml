@@ -1,0 +1,4 @@
+interface:
+  display_name: "02 · Implement Batches"
+  short_description: "Work through one ChatHat checkpoint, a batch at a time"
+  default_prompt: "Use $implement-batches in this implementation branch for the assigned checkpoint. Implement and simplify one batch, then pause."

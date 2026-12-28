@@ -23,13 +23,15 @@
 | --- | --- |
 | [Repository navigation index](CODEBASE_MAP.json) | File responsibilities and declared symbols. Search relevant entries, then inspect source; maintenance rules are in `AGENTS.md`. |
 | [Product specification](docs/chathat-spec.md) | Product requirements, architecture constraints, confirmed decisions, and acceptance criteria. **Primary reference for what ChatHat must do.** |
-| [Implementation plan](docs/chathat-implementation-plan.md) | Phased, lesson-by-lesson development curriculum. Each implementation lesson is immediately followed by a pytest lesson. |
-| [Phase 01 progress tracker](docs/progress-documentation/phase_1.md) | Lesson status, completion dates, evidence, notes, and phase exit criteria. |
-| [Phase 02 progress tracker](docs/progress-documentation/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
+| [Implementation plan](docs/chathat-implementation-plan.md) | Phases, implementation steps and paired pytest requirements. |
+| [Development workflow](docs/development-workflow.md) | Checkpoint assignments, nine skills, batch approval and independent review. |
+| [Overall progress](docs/progress-documentation/progress.md) | All phases, completed steps, task counts and next step. Update alongside every authorized phase progress change. |
+| [Phase 01 progress tracker](docs/progress-documentation/phase_01/phase_1.md) | Task status, completion dates, evidence, notes, and phase exit criteria. |
+| [Phase 02 progress tracker](docs/progress-documentation/phase_02/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
 
 ## Development approach
 
-ChatHat is implemented as a **project-based learning curriculum**. Each lesson builds a small, production-oriented increment, explains its design and runtime behavior, and is followed by a dedicated testing lesson. Development and testing use Docker Compose, with Nginx as the HTTP entry point. The project specification defines expected behavior; the implementation plan defines the build order; progress documents record completed work.
+Codex implements and tests one batch at a time. The developer reviews the changes before staging. Follow the [development workflow](docs/development-workflow.md) for assignments, corrections and approval. Development and testing use Docker Compose with Nginx as the HTTP entry point.
 
 ## Getting started
 

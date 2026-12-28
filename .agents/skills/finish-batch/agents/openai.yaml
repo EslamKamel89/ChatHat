@@ -1,0 +1,4 @@
+interface:
+  display_name: "06 · Finish Batch"
+  short_description: "Check the reviewed batch, update docs and map, then stage"
+  default_prompt: "Use $finish-batch. I approve this reviewed batch. Check it, update docs and the map, add and run needed tests, then stage only this batch. Never commit."

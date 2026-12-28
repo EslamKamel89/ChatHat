@@ -1,0 +1,4 @@
+interface:
+  display_name: "08 · Hand Off Discussion"
+  short_description: "Compress this conversation into a paste-ready handoff"
+  default_prompt: "Use $handoff-discussion to prepare a concise handoff for a fresh ChatHat discussion."

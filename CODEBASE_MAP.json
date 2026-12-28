@@ -1,4 +1,58 @@
 {
+  ".agents/skills/batch-questions/SKILL.md": {
+    "summary": "Answer ChatHat batch questions briefly and handle requested follow-up work here."
+  },
+  ".agents/skills/batch-questions/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for batch-questions."
+  },
+  ".agents/skills/finish-batch/SKILL.md": {
+    "summary": "Finalize one reviewed ChatHat batch on developer approval. Analyze the unstaged delta, update scoped docs and CODEBASE_MAP.json, create and run tests, then stage only that batch without committing. Also supplies preparation before review."
+  },
+  ".agents/skills/finish-batch/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for finish-batch."
+  },
+  ".agents/skills/handoff-discussion/SKILL.md": {
+    "summary": "Compress a long ChatHat discussion into a concise paste-ready handoff for a fresh conversation continuing the same role, scope, Git baseline and progress."
+  },
+  ".agents/skills/handoff-discussion/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for handoff-discussion."
+  },
+  ".agents/skills/implement-batches/SKILL.md": {
+    "summary": "Set this ChatHat conversation branch as the implementation discussion for one assigned checkpoint. Use to implement, continue or correct one batch at a time with automatic simplification and a pause for review."
+  },
+  ".agents/skills/implement-batches/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for implement-batches."
+  },
+  ".agents/skills/prepare-checkpoint/SKILL.md": {
+    "summary": "Prepare one ChatHat checkpoint assignment in the main step discussion. Use when starting a checkpoint or planning its scope and acceptance checks before branching the conversation."
+  },
+  ".agents/skills/prepare-checkpoint/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for prepare-checkpoint."
+  },
+  ".agents/skills/resume-discussion/SKILL.md": {
+    "summary": "Start a fresh ChatHat discussion from a handoff. First rebuild a verified working index of the checkout, project structure and progress, then follow the current request."
+  },
+  ".agents/skills/resume-discussion/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for resume-discussion."
+  },
+  ".agents/skills/review-checkpoint/SKILL.md": {
+    "summary": "Independently review a finished ChatHat checkpoint using its original Git tree, verification evidence and step coverage."
+  },
+  ".agents/skills/review-checkpoint/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for review-checkpoint."
+  },
+  ".agents/skills/simplify-batch/SKILL.md": {
+    "summary": "Simplify the latest unstaged ChatHat implementation batch in place. Use after each batch or correction to improve Python, SQLModel queries and readability without changing behavior. Use in any conversation when requested or during implementation."
+  },
+  ".agents/skills/simplify-batch/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for simplify-batch."
+  },
+  ".agents/skills/walk-unstaged/SKILL.md": {
+    "summary": "Give a short, screen-reader-friendly walkthrough of ChatHat\u2019s unstaged and untracked production code in execution order. Use for a requested spoken walkthrough, including during batch questions."
+  },
+  ".agents/skills/walk-unstaged/agents/openai.yaml": {
+    "summary": "Skill picker label and default prompt for walk-unstaged."
+  },
   ".dockerignore": {
     "summary": "Excludes local dependencies, secrets, caches, and runtime data from Docker build contexts."
   },
@@ -12,7 +66,7 @@
     "summary": "Excludes dependencies, generated artifacts, local configuration, secrets, and runtime data from Git."
   },
   "AGENTS.md": {
-    "summary": "Repository instructions for guided lessons, architecture, developer diagnostics, safe execution, and navigation-index maintenance."
+    "summary": "Repository instructions for direct implementation, developer batch review, architecture, developer diagnostics, safe execution, and navigation-index maintenance."
   },
   "README.md": {
     "summary": "Project overview, documentation links, and containerized setup, migration, static check, test, and service commands."

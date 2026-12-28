@@ -2,7 +2,7 @@
 
 **Document status:** Living document  
 **Created:** November 10, 2026  
-**Last updated:** November 10, 2026  
+**Last updated:** December 28, 2026\
 **Project:** ChatHat  
 **Repository:** https://github.com/EslamKamel89/ChatHat
 
@@ -27,7 +27,7 @@ Its objectives are to:
 - Items documented here are proposals, not confirmed product requirements.
 - The existing `docs/chathat-spec.md` remains authoritative.
 - Features must be explicitly approved before becoming part of the specification.
-- Do not modify the existing implementation curriculum automatically.
+- Do not modify the implementation plan automatically.
 - Reevaluate gaps periodically as competitors and customer requirements change.
 - When a feature is approved, update the specification and implementation plan accordingly.
 
@@ -869,8 +869,8 @@ New AI operations must integrate with ChatHat's credit reservation, usage measur
 
 Each approved improvement must have:
 
-- An implementation lesson.
-- An immediately following pytest lesson.
+- One step pairing an implementation ID with its immediately following pytest ID.
+- Focused tests in every batch and a final audit of all paired test requirements.
 - Defined acceptance criteria.
 - Relevant authorization tests.
 - Failure and recovery tests.
@@ -890,8 +890,8 @@ Before implementing any gap:
 6. Obtain explicit product-owner approval.
 7. Update `docs/chathat-spec.md`.
 8. Update `docs/chathat-implementation-plan.md`.
-9. Create or update the relevant progress documentation.
-10. Implement and test according to the project's lesson workflow.
+9. Follow the [development workflow](development-workflow.md) for checkpoint assignments, verified batches, developer approval before staging and independent checkpoint review.
+10. Propose progress updates with verification evidence. Create or edit progress records only with developer authorization.
 
 A gap must not be marked **Implemented** until the relevant functionality and tests have been verified.
 

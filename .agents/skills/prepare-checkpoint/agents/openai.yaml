@@ -1,0 +1,4 @@
+interface:
+  display_name: "01 · Prepare Checkpoint"
+  short_description: "Prepare a scoped assignment and Git tree baseline"
+  default_prompt: "Use $prepare-checkpoint in this step discussion to prepare the current ChatHat checkpoint for implementation."

@@ -10,10 +10,10 @@ This is the source of truth for Phase 01 lesson decisions, deviations, and verif
 
 | Files | Responsibility |
 | --- | --- |
-| [`pyproject.toml`](../../pyproject.toml), [`uv.lock`](../../uv.lock) | Declare the build backend, Python and dependency requirements, and resolved dependency versions. |
-| [`chathat/__init__.py`](../../src/chathat/__init__.py), [`chathat/api/__init__.py`](../../src/chathat/api/__init__.py) | Define the application and API packages under `src/`. |
-| [`health.py`](../../src/chathat/api/health.py) | Defines the response schema and maps startup state to HTTP 200 or 503. |
-| [`main.py`](../../src/chathat/main.py) | Registers the health router on each new app and owns the startup flag through lifespan. |
+| [`pyproject.toml`](../../../pyproject.toml), [`uv.lock`](../../../uv.lock) | Declare the build backend, Python and dependency requirements, and resolved dependency versions. |
+| [`chathat/__init__.py`](../../../src/chathat/__init__.py), [`chathat/api/__init__.py`](../../../src/chathat/api/__init__.py) | Define the application and API packages under `src/`. |
+| [`health.py`](../../../src/chathat/api/health.py) | Defines the response schema and maps startup state to HTTP 200 or 503. |
+| [`main.py`](../../../src/chathat/main.py) | Registers the health router on each new app and owns the startup flag through lifespan. |
 
 ### Decisions from implementation
 
@@ -42,8 +42,8 @@ Stop the server with Ctrl+C to observe shutdown. Repeat with `--lifespan off` fo
 
 **Completed 2026-11-10.** The submitted diff matches the checkout.
 
-- [tests/test_app.py](../../src/chathat/core/tests/application/test_app.py) covers HTTP 200 and 503 from `/health`, HTTP 404 for an unknown route, app state isolation through startup and shutdown, and startup exception propagation.
-- [pyproject.toml](../../pyproject.toml) declares `pytest` and `httpx2` in the uv development group. [uv.lock](../../uv.lock) records their resolved versions.
+- [tests/test_app.py](../../../src/chathat/core/tests/application/test_app.py) covers HTTP 200 and 503 from `/health`, HTTP 404 for an unknown route, app state isolation through startup and shutdown, and startup exception propagation.
+- [pyproject.toml](../../../pyproject.toml) declares `pytest` and `httpx2` in the uv development group. [uv.lock](../../../uv.lock) records their resolved versions.
 
 The user's `pytest` run from the repository root collected five tests and reported **5 passed in 0.26s** on macOS with Python 3.12.7 and pytest 9.2.0.
 
@@ -53,15 +53,15 @@ The user's `pytest` run from the repository root collected five tests and report
 
 | File | Reviewed change |
 | --- | --- |
-| [core/routes/health.py](../../src/chathat/core/routes/health.py) | Moved the original health router and response schema together. |
-| [core/application/lifespan.py](../../src/chathat/core/application/lifespan.py) | Extracted the existing startup and shutdown implementation. |
-| [main.py](../../src/chathat/main.py) | Imports the core router and lifespan while keeping `create_app()` as the entry point. |
-| [core/tests/test_app.py](../../src/chathat/core/tests/application/test_app.py) | Moved all five tests without changing their contents. The startup failure test still patches `main.lifespan`, the name resolved by the factory. |
-| [core/application/README.md](../../src/chathat/core/application/README.md) | Describes application setup responsibilities. |
+| [core/routes/health.py](../../../src/chathat/core/routes/health.py) | Moved the original health router and response schema together. |
+| [core/application/lifespan.py](../../../src/chathat/core/application/lifespan.py) | Extracted the existing startup and shutdown implementation. |
+| [main.py](../../../src/chathat/main.py) | Imports the core router and lifespan while keeping `create_app()` as the entry point. |
+| [core/tests/test_app.py](../../../src/chathat/core/tests/application/test_app.py) | Moved all five tests without changing their contents. The startup failure test still patches `main.lifespan`, the name resolved by the factory. |
+| [core/application/README.md](../../../src/chathat/core/application/README.md) | Describes application setup responsibilities. |
 
 The original API source package and root test file were removed. The historical P01-I01 and P01-T01 entries above describe their original locations.
 
-The initial refactor kept `HealthResponse` in the health route module and placed lifespan under `core/application/`. On 2026-11-14, moved `HealthResponse` to [core/schemas/health.py](../../src/chathat/core/schemas/health.py) and updated the route import to follow specification §2.2. Lifespan remains in `core/application/lifespan.py`, which differs from the specification and plan's `core/lifespan.py` path.
+The initial refactor kept `HealthResponse` in the health route module and placed lifespan under `core/application/`. On 2026-11-14, moved `HealthResponse` to [core/schemas/health.py](../../../src/chathat/core/schemas/health.py) and updated the route import to follow specification §2.2. Lifespan remains in `core/application/lifespan.py`, which differs from the specification and plan's `core/lifespan.py` path.
 
 After extracting the schema, ran `.venv/bin/python -m pytest -q src/chathat/core/tests` and observed **5 passed in 0.21s**.
 
@@ -85,13 +85,13 @@ The evidence verifies discovery from the repository root and core feature direct
 
 | File | Implementation |
 | --- | --- |
-| [dockerfiles/Dockerfile.api](../../dockerfiles/Dockerfile.api) | Python 3.12.7 and uv 0.13.7 image inputs, non-root user 10001, locked development dependencies, and installed Uvicorn factory entry point. Installs dependencies before copying source for build-cache reuse, then installs the project. |
-| [.dockerignore](../../.dockerignore) | Excludes the host virtual environment, local environment files, caches, and runtime data from the build context. |
-| [compose.yaml](../../compose.yaml) | Builds the API image using the relocated Dockerfile, supplies an init process and an HTTP health check, and uses Compose's default project network. |
-| [compose.dev.yaml](../../compose.dev.yaml) | Enables source reload, a read-only source bind mount, and a loopback-bound configurable host port. |
-| [.env.example](../../.env.example) | Documents `CHATHAT_DEV_PORT=8000`. |
-| [commands.md](../../commands.md) | Records development startup, containerized pytest, and shutdown commands. |
-| [main.py](../../src/chathat/main.py) | Removes the guarded development launcher. The installed `chathat.main:create_app` factory is used by Docker. |
+| [dockerfiles/Dockerfile.api](../../../dockerfiles/Dockerfile.api) | Python 3.12.7 and uv 0.13.7 image inputs, non-root user 10001, locked development dependencies, and installed Uvicorn factory entry point. Installs dependencies before copying source for build-cache reuse, then installs the project. |
+| [.dockerignore](../../../.dockerignore) | Excludes the host virtual environment, local environment files, caches, and runtime data from the build context. |
+| [compose.yaml](../../../compose.yaml) | Builds the API image using the relocated Dockerfile, supplies an init process and an HTTP health check, and uses Compose's default project network. |
+| [compose.dev.yaml](../../../compose.dev.yaml) | Enables source reload, a read-only source bind mount, and a loopback-bound configurable host port. |
+| [.env.example](../../../.env.example) | Documents `CHATHAT_DEV_PORT=8000`. |
+| [commands.md](../../../commands.md) | Records development startup, containerized pytest, and shutdown commands. |
+| [main.py](../../../src/chathat/main.py) | Removes the guarded development launcher. The installed `chathat.main:create_app` factory is used by Docker. |
 
 The submitted command `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest` passed. The supplied `down` output confirms removal of `chathat-api-1` and `chathat_default`. A review-time `docker compose -f compose.yaml -f compose.dev.yaml config --quiet` also exited successfully.
 
@@ -99,7 +99,7 @@ The Dockerfile lives under `dockerfiles/`, and the service uses Compose's defaul
 
 ## P01-T02 · Implementation and verification
 
-**Verified 2026-11-15.** Added [test_container.py](../../src/chathat/core/tests/infrastructure/test_container.py) with three tests covering the Compose source configuration, real Uvicorn health response, and non-root Python environment with installed dependencies. PyYAML is a locked development dependency. The image includes both Compose files so the fixture reads them automatically.
+**Verified 2026-11-15.** Added [test_container.py](../../../src/chathat/core/tests/infrastructure/test_container.py) with three tests covering the Compose source configuration, real Uvicorn health response, and non-root Python environment with installed dependencies. PyYAML is a locked development dependency. The image includes both Compose files so the fixture reads them automatically.
 
 The standard command is `pytest` inside the running API container, after normal development startup. No test-specific environment variables or generated configuration files are required.
 
@@ -118,12 +118,12 @@ Next is **P01-I03 — Nginx Compose service and internal routing**.
 
 | File | Reviewed implementation |
 | --- | --- |
-| [compose.yaml](../../compose.yaml) | Adds `nginx:1.28-alpine`, API-health startup dependency, read-only configuration/static mounts, and a health check through Nginx to FastAPI. Configures the default network as `172.30.0.0/24` with Nginx at `172.30.0.10`. |
-| [compose.dev.yaml](../../compose.dev.yaml) | Moves the loopback host-port publication from API port 8000 to Nginx port 80. Preserves API reload and the read-only source mount; enables proxy headers trusted only from `172.30.0.10`. |
-| [dockerfiles/Dockerfile.api](../../dockerfiles/Dockerfile.api) | Adds the same explicit proxy-header trust to the default Uvicorn command. |
-| [nginx/default.conf](../../nginx/default.conf) | Routes to `api:8000` using Docker DNS and dynamic upstream resolution; serves `/static/` directly; replaces forwarding headers; sets a 10 MiB body ceiling, 5-second connect timeout, 75-second read/send timeouts, and disables proxy response buffering/cache. |
-| [nginx/static/site.css](../../nginx/static/site.css) | Supplies the initial public static asset. |
-| [core/tests/test_container.py](../../src/chathat/core/tests/infrastructure/test_container.py) | Updates the existing Compose source assertion for Nginx port publication and absence of API port publication. The runtime API-health test still addresses Uvicorn directly. |
+| [compose.yaml](../../../compose.yaml) | Adds `nginx:1.28-alpine`, API-health startup dependency, read-only configuration/static mounts, and a health check through Nginx to FastAPI. Configures the default network as `172.30.0.0/24` with Nginx at `172.30.0.10`. |
+| [compose.dev.yaml](../../../compose.dev.yaml) | Moves the loopback host-port publication from API port 8000 to Nginx port 80. Preserves API reload and the read-only source mount; enables proxy headers trusted only from `172.30.0.10`. |
+| [dockerfiles/Dockerfile.api](../../../dockerfiles/Dockerfile.api) | Adds the same explicit proxy-header trust to the default Uvicorn command. |
+| [nginx/default.conf](../../../nginx/default.conf) | Routes to `api:8000` using Docker DNS and dynamic upstream resolution; serves `/static/` directly; replaces forwarding headers; sets a 10 MiB body ceiling, 5-second connect timeout, 75-second read/send timeouts, and disables proxy response buffering/cache. |
+| [nginx/static/site.css](../../../nginx/static/site.css) | Supplies the initial public static asset. |
+| [core/tests/test_container.py](../../../src/chathat/core/tests/infrastructure/test_container.py) | Updates the existing Compose source assertion for Nginx port publication and absence of API port publication. The runtime API-health test still addresses Uvicorn directly. |
 
 ### Supplied verification evidence
 
@@ -145,7 +145,7 @@ Next is **P01-I03 — Nginx Compose service and internal routing**.
 
 ## P01-T03 · Nginx proxy and network isolation
 
-**In progress — first increment verified 2026-11-16.** Reviewed the new, untracked [test_nginx.py](../../src/chathat/core/tests/infrastructure/test_nginx.py). No blocking issues found in this increment. The test sends a real HTTP request to `http://nginx/health` from the API container, exercising Nginx → Uvicorn rather than API-container loopback. `ProxyHandler({})` disables environment-configured HTTP proxies, the request has a five-second timeout, and the response context manager closes the connection. Assertions verify HTTP 200, the JSON content type, and the exact `{"status": "ok"}` payload. No persistent test state or special test configuration is introduced.
+**In progress — first increment verified 2026-11-16.** Reviewed the new, untracked [test_nginx.py](../../../src/chathat/core/tests/infrastructure/test_nginx.py). No blocking issues found in this increment. The test sends a real HTTP request to `http://nginx/health` from the API container, exercising Nginx → Uvicorn rather than API-container loopback. `ProxyHandler({})` disables environment-configured HTTP proxies, the request has a five-second timeout, and the response context manager closes the connection. Assertions verify HTTP 200, the JSON content type, and the exact `{"status": "ok"}` payload. No persistent test state or special test configuration is introduced.
 
 ### Supplied verification evidence
 

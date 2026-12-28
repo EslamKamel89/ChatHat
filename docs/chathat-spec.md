@@ -1,9 +1,9 @@
 # ChatHat — Product Requirements Specification
 
-> **Document version** 0.4.4\
+> **Document version** 0.4.6\
 > **Status** Draft with decisions Q001–Q061 and feature-based source organization incorporated\
-> **Last updated** 2026-12-03\
-> **Repository (code SSOT):** https://github.com/EslamKamel89/ChatHat  
+> **Last updated** 2026-12-28\
+> **Upstream repository:** https://github.com/EslamKamel89/ChatHat\
 > **Document role:** Product and behavioral requirements; not evidence that features are implemented.
 
 ## 0. Specification governance
@@ -21,7 +21,7 @@ ChatHat is also an intentionally educational production-grade project for practi
 - **OPEN:** Unresolved decision; do not treat any option as final.
 - **DEFERRED:** Considered but not included in the initial scope unless subsequently approved.
 
-A requirement's status describes **decision certainty**, not implementation progress. Track implementation independently as `not started`, `in progress`, `implemented`, `verified`, or `blocked` when work begins.
+A requirement's status describes **decision certainty**, not implementation progress. Use the applicable [phase tracker](progress-documentation/) for task statuses and their definitions. Follow the [development workflow](development-workflow.md) for verification and approval before recording progress.
 
 ### 0.3 Change procedure
 
@@ -30,7 +30,7 @@ A requirement's status describes **decision certainty**, not implementation prog
 3. Keep stable requirement IDs; mark superseded requirements rather than silently deleting their history.
 4. Record changes in the decision log and increment the document version.
 5. When a decision conflicts with another requirement, flag the conflict before implementation.
-6. Never infer code implementation from this specification. Inspect the latest GitHub repository state before code-level recommendations.
+6. Never infer code implementation from this specification. Inspect the current checkout and available verification evidence before code-level recommendations.
 
 ### 0.4 Priority definitions
 
@@ -40,8 +40,10 @@ A requirement's status describes **decision certainty**, not implementation prog
 
 ### 0.5 Sources of truth
 
-- **GitHub repository:** Current source code, migrations, configuration, tests, and implementation reality.
-- **SPEC.md:** Agreed product behavior, constraints, and acceptance criteria.
+- **Current checkout and observed test results** establish implementation state. Inspect staged changes, unstaged changes and relevant untracked files separately. GitHub records published history.
+- **This specification** governs product behavior, constraints and acceptance criteria.
+- **[Implementation plan](chathat-implementation-plan.md)** governs phase and task order.
+- **[Development workflow](development-workflow.md)** governs checkpoints, batches, verification and approval.
 - **Future architecture decision records (ADRs):** Decisions and trade-offs that cannot be expressed as requirements alone.
 - **External provider documentation:** Actual supported capabilities and integration contracts; verify versions before implementation.
 
@@ -164,7 +166,7 @@ Use plural responsibility-based subpackages within each feature. Create them as 
 | `application/` | Application-instance setup, including `core/application/lifespan.py` |
 | `tests/` | Feature tests grouped by responsibility; scoped helpers and `conftest.py` fixtures |
 
-The approved authentication layout is the following target structure for the authentication lessons.
+The approved authentication layout is the following target structure for the authentication work.
 
 ```text
 src/chathat/auth/
@@ -486,7 +488,7 @@ The order of checkpoint commits, synchronous summary updates, trace writes and s
 
 **BILL-006 [CONFIRMED, P0]** Subscription plans include a monthly AI-credit allowance. Exact prices, included credit amounts, overage/prepaid-credit policies, currencies, and tax presentation remain OPEN (Q059).
 
-**BILL-007 [CONFIRMED, P0]** AI operations consume credits based on measured model/token usage. Reserve an estimated credit amount before execution and reconcile actual consumption after execution; failed operations, retries, and unused reservations require explicit settlement rules (Q059).
+**BILL-007 [CONFIRMED, P0]** Credit pricing converts measured model/token usage into a credit charge. Credit accounting applies that charge without calculating rates. Reserve an estimated credit amount before execution and reconcile actual consumption after execution; failed operations, retries, and unused reservations require explicit settlement rules (Q059).
 
 **BILL-008 [CONFIRMED, P0]** Check entitlements and atomically reserve available credits before chargeable AI work; finalize or release reservations with idempotent, concurrency-safe ledger operations. SSE disconnect does not by itself cancel server-side generation (Q054, Q059).
 
@@ -668,7 +670,9 @@ The MVP is not ready for paid production use until tenant isolation, payment ver
 
 ---
 
-## 18. Suggested implementation phases (provisional)
+## 18. Implementation roadmap
+
+Follow the [phase map](chathat-implementation-plan.md#phase-map) for execution order. The eight phases below are a superseded proposal retained for historical reference. ROAD-001 and ROAD-002 retain their individual statuses.
 
 ### Phase 1 — Application foundation
 
@@ -702,7 +706,9 @@ Payment-provider selection and verification, plans, metering, checkout, webhooks
 
 Security, privacy workflows, backups, observability, load testing, deployment automation, and controlled launch.
 
-**ROAD-001 [PROPOSED, P0]** Each phase shall produce a testable increment and update implementation status based on the actual GitHub codebase.
+### Roadmap requirements
+
+**ROAD-001 [PROPOSED, P0]** Each phase shall produce a testable increment. Propose progress updates from the current checkout and observed verification results. Apply them only with developer authorization.
 
 **ROAD-002 [CONFIRMED, P0]** Build/test the core product using authorized manually provisioned plans with working entitlements and credit limits. Integrate live payment processing and verified webhooks before accepting paying customers (Q060).
 
@@ -787,6 +793,8 @@ The following are not confirmed MVP commitments:
 | 2026-11-22 | Responsibility-based test subpackages | CONFIRMED | Mirror feature responsibilities inside `tests/`; keep infrastructure tests grouped under core. |
 | 2026-11-11 | Feature-based source organization (TECH-014)       | CONFIRMED | Each feature owns its code and pytest suite.        |
 | 2026-12-03 | Authlib for Google OpenID Connect (TECH-015) | CONFIRMED | ChatHat retains ownership of account resolution and dashboard sessions. |
+| 2026-12-28 | Current checkout and observed tests establish implementation state | CONFIRMED | Supersedes the 2026-11-08 GitHub source-of-truth decision for local work. Follow the implementation plan and development workflow. |
+| 2026-12-28 | Separate credit accounting from credit pricing (Q059) | CONFIRMED | The ledger operates on credit amounts. Pricing policy remains OPEN. |
 
 ---
 
@@ -927,6 +935,8 @@ This register uses the **interactive Q&A numbering**, which differs from the ori
 
 | Date       | Version | Change                                                                                                                                                                         |
 | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-28 | 0.4.6 | Define the boundary between credit pricing and accounting in BILL-007 and Q059. |
+| 2026-12-28 | 0.4.5 | Align implementation evidence, phase order and progress approval with the checkpoint workflow. |
 | 2026-12-03 | 0.4.4 | Record Authlib as the Google OpenID Connect client and clarify the provider identity and local session boundary. |
 | 2026-11-22 | 0.4.3 | Require responsibility-based test subpackages within each feature; align authentication examples and preserve the standard container pytest trigger. |
 | 2026-11-17 | 0.4.2 | Require directory-only core and feature roots with `__init__.py` as the sole file exception; align lifespan and settings locations with responsibility subdirectories. |
@@ -956,6 +966,11 @@ Durable LangGraph checkpoint state is the sole authority for conversation histor
 ### Q059 — Monthly AI credits
 
 Plans allocate monthly AI credits. Chargeable operations reserve available credits before execution, then settle measured model/token usage with an idempotent ledger. Unused reservations are released. Exact conversion rates, allowances, overage policy, and retry/failure settlement are still OPEN; do not invent them. The ledger is an authoritative financial/entitlement record, separate from conversation history.
+
+**Confirmed separation of responsibilities**
+
+- **Credit pricing** uses independently configurable, versioned rules to estimate credits before execution and calculate the final charge from measured usage. The pricing policy remains OPEN. No default rate is approved.
+- **Credit accounting** manages grants, balances, reservations, settlements and releases. It accepts validated credit amounts from trusted server-side operations. Changing a pricing rule must leave ledger logic and previously settled amounts unchanged.
 
 ### Q060 — Manual plans during core development
 
@@ -1136,7 +1151,7 @@ The testing strategy shall integrate with Docker Compose and pytest.
 
 ### 24.7 Implementation Plan Impact
 
-The implementation curriculum shall introduce Docker Compose in **Phase 01**, not postpone containerization until deployment.
+The implementation plan shall introduce Docker Compose in **Phase 01**, not postpone containerization until deployment.
 
 The recommended progression is:
 
@@ -1148,7 +1163,7 @@ The recommended progression is:
 6. Add production Compose configuration, reverse proxy, secrets handling, health checks, backups, and deployment procedures.
 7. Verify production behavior through deployment and recovery tests.
 
-All subsequent implementation and testing lessons shall use the Docker Compose development environment as their standard execution environment.
+All subsequent implementation and testing tasks shall use the Docker Compose development environment as their standard execution environment.
 
 ### 24.8 Acceptance Criteria
 

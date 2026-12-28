@@ -1,0 +1,4 @@
+interface:
+  display_name: "07 · Review Checkpoint"
+  short_description: "Independently review the checkpoint against its tree"
+  default_prompt: "Use $review-checkpoint in the main step discussion to review the completed checkpoint without editing files."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "05 · Walk Unstaged"
+  short_description: "Explain one unstaged execution path in plain spoken language"
+  default_prompt: "Use $walk-unstaged to walk me through the last unstaged ChatHat batch in execution order."

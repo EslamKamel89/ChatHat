@@ -1,7 +1,7 @@
 # Phase 01 — Containerized Application Foundation: Progress Tracker
 
-> **Source of truth:** [Implementation plan](../chathat-implementation-plan.md), Phase 01.  
-> **Specification:** [ChatHat specification](../chathat-spec.md), section 24 (Docker Compose and Nginx).  
+> **Source of truth:** [Implementation plan](../../chathat-implementation-plan.md), Phase 01.\
+> **Specification:** [ChatHat specification](../../chathat-spec.md), section 24 (Docker Compose and Nginx).\
 > **Progress:** 13 / 14 lessons completed (92.9%), 1 skipped by request.\
 > **Last reviewed:** 2026-11-22.
 
@@ -30,8 +30,10 @@ Record completed work after verification and link the relevant evidence. For a u
 
 ## Completion rules
 
+These rules apply only to authorized updates. Follow the [development workflow](../../development-workflow.md) and obtain explicit developer authorization before editing this tracker or its phase notes.
+
 1. Follow the listed order: each implementation lesson (`Ixx`) is immediately followed by its matching pytest lesson (`Txx`). Do not begin the next implementation lesson until the preceding test lesson passes.
-2. Update the status when work starts, finishes, becomes blocked, or is skipped at the user's request. P01-T06 is the user-approved exception to the sequence rule above.
+2. Propose status changes when work starts, finishes, becomes blocked, or is skipped at the user’s request. P01-T06 is the user-approved exception to the sequence rule above.
 3. When completed, add the date and a commit/PR link or reproducible command and test result under **Commit / evidence**. Never mark lessons completed solely because they are planned.
 4. Calculate progress as **completed rows / 14** and keep the summary above synchronized with the table.
 5. Preserve previous outcomes or important decisions in the notes/history below if a lesson is reopened.
