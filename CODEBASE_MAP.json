@@ -87,7 +87,7 @@
     "summary": "Builds the non-root API image with locked dependencies, packaged Alembic configuration and migrations, and the Uvicorn application-factory command."
   },
   "nginx/default.conf": {
-    "summary": "Serves static and compiled dashboard assets and proxies application requests to the internal API."
+    "summary": "Serves application files, compiled CSS and vendor scripts under /static/ and proxies other requests to the internal API."
   },
   "nginx/static/site.css": {
     "summary": "Public stylesheet declaring support for light and dark color schemes."
@@ -104,7 +104,7 @@
     "namespace": "chathat.core"
   },
   "src/chathat/core/application/lifespan.py": {
-    "summary": "Application lifespan managing the startup flag and disposing the application database engine during shutdown.",
+    "summary": "Application lifespan managing readiness and creating and disposing the optional database engine.",
     "namespace": "chathat.core.application.lifespan",
     "functions": [
       {
@@ -660,7 +660,7 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory wiring database resources, health, authentication, organization RBAC, invitations, and dashboard routes.",
+    "summary": "Application factory wiring configuration, lifespan, health, authentication, organization RBAC, invitations, and dashboard routes.",
     "namespace": "chathat.main",
     "functions": [
       {

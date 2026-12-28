@@ -268,7 +268,7 @@ def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
         assert page.status_code == 200
         assert page.headers["content-type"].startswith("text/html")
         assert page.headers["referrer-policy"] == "no-referrer"
-        assert "/dashboard-assets/dashboard.css" in page.text
+        assert "/static/css/dashboard.css" in page.text
 
     register_owner(dashboard.browser(), "other@example.com", "South")
     assert (

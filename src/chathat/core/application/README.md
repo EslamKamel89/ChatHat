@@ -4,7 +4,7 @@ This package contains code that configures and manages the FastAPI application i
 
 | Module        | Responsibility                                                                                       |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `lifespan.py` | Manages startup and shutdown. Sets `app.state.started` during startup and clears it during shutdown. |
+| `lifespan.py` | Manages startup and shutdown. Creates the configured database engine before marking the app ready. On shutdown it restores the config-only state and disposes the engine. |
 
 As application setup grows, add modules here for middleware registration, exception handlers, and other instance configuration.
 

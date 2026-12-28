@@ -296,15 +296,13 @@ def test_request_sessions_and_lifespan_cleanup(
             google_oauth_cookie_key=SecretStr(""),
         )
     )
-    database = get_app_state(app).database
-    assert database is not None
+    initial = get_app_state(app)
+    assert initial.database is None
 
     closed_connections: list[bool] = []
 
     def connection_closed(connection: object, record: object) -> None:
         closed_connections.append(True)
-
-    event.listen(database.engine.sync_engine, "close", connection_closed)
 
     @app.post("/_test/write/{mode}")
     async def write(mode: str, session: SessionDependency) -> dict[str, str]:
@@ -325,25 +323,25 @@ def test_request_sessions_and_lifespan_cleanup(
 
         return {"status": mode}
 
-    try:
-        with TestClient(app) as client:
-            assert client.post("/_test/write/commit").status_code == 200
-            assert client.post("/_test/write/abort").status_code == 409
-            assert client.post("/_test/write/unfinished").status_code == 200
+    with TestClient(app) as client:
+        database = get_app_state(app).database
+        assert database is not None
+        event.listen(database.engine.sync_engine, "close", connection_closed)
+        assert client.post("/_test/write/commit").status_code == 200
+        assert client.post("/_test/write/abort").status_code == 409
+        assert client.post("/_test/write/unfinished").status_code == 200
 
-        assert app.state.started is False
-        assert closed_connections
+    event.remove(database.engine.sync_engine, "close", connection_closed)
+    assert app.state.started is False
+    assert get_app_state(app) is initial
+    assert closed_connections
+    assert asyncio.run(scalar(prepared_url, "SELECT count(*) FROM probe")) == 1
+    assert asyncio.run(scalar(prepared_url, "SELECT label FROM probe")) == "committed"
 
-        assert asyncio.run(scalar(prepared_url, "SELECT count(*) FROM probe")) == 1
-        assert (
-            asyncio.run(scalar(prepared_url, "SELECT label FROM probe")) == "committed"
-        )
-    finally:
-        event.remove(
-            database.engine.sync_engine,
-            "close",
-            connection_closed,
-        )
+    with TestClient(app):
+        restarted = get_app_state(app).database
+        assert restarted is not None
+        assert restarted.engine is not database.engine
 
 
 def test_database_dependency_returns_503_without_resources() -> None:

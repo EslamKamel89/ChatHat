@@ -3,20 +3,24 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from chathat.core.application.state import get_app_state
+from chathat.core.application.state import AppState, get_app_state
+from chathat.core.database.sessions import create_database
 from chathat.core.utils.debug import pr
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    app.state.started = True
-    resources = get_app_state(app)
-
-    pr("Ready to serve requests", "app.started")
+    initial = get_app_state(app)
+    url = initial.config.database_url
+    database = create_database(url) if url is not None else None
     try:
+        app.state.resources = AppState(config=initial.config, database=database)
+        app.state.started = True
+        pr("Ready to serve requests", "app.started")
         yield
     finally:
         app.state.started = False
-        if resources.database is not None:
-            await resources.database.engine.dispose()
+        app.state.resources = initial
+        if database is not None:
+            await database.engine.dispose()
         pr("Application resources released", "app.stopped")

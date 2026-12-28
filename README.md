@@ -62,6 +62,10 @@ and signs in with the invited email. The HTML dashboard lives at
 `/dashboard/view`. Rebuild Nginx after changing dashboard template classes or
 frontend dependencies so the compiled stylesheet includes those changes.
 
+Nginx serves files from `nginx/static/` at `/static/app/`. The image supplies
+compiled dashboard styles at `/static/css/` and HTMX and Alpine at `/static/vendor/`.
+Mounting only the app directory keeps the built files visible.
+
 Run static checks and pytest inside the API container:
 
 ```sh
