@@ -62,12 +62,15 @@ dashboard link instead.
 Organization owners can create a 48-hour member or owner invitation and share
 the generated link directly with its recipient. The recipient sets a password
 and signs in with the invited email. The HTML dashboard lives at
-`/dashboard/view`. Rebuild Nginx after changing dashboard template classes or
-frontend dependencies so the compiled stylesheet includes those changes.
+`/dashboard/view`. Rebuild Nginx after editing `frontend/dashboard.css`, dashboard
+template classes or frontend dependencies to refresh the compiled stylesheet.
 
 Nginx serves files from `nginx/static/` at `/static/app/`. The image supplies
 compiled dashboard styles at `/static/css/` and HTMX and Alpine at `/static/vendor/`.
-Mounting only the app directory keeps the built files visible.
+Mounting only the app directory keeps the built files visible. The shared page
+template loads the tab icon from `/static/app/favicon.svg`. The stylesheet sets
+`--fx-noise` to `none` so daisyUI skips its embedded texture while the image
+policy stays restricted to the same origin.
 
 Run static checks and pytest inside the API container:
 

@@ -1,3 +1,8 @@
 @import "tailwindcss" source(none);
 @source "../src/chathat/organizations/templates";
 @plugin "daisyui";
+
+/* Avoid loading daisyUI's embedded SVG texture under the same-origin image policy. */
+:root {
+  --fx-noise: none;
+}

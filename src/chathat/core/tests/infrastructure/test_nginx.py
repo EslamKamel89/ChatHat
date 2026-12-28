@@ -56,9 +56,15 @@ def test_static_stylesheet_is_served_by_nginx() -> None:
 
 def test_dashboard_assets_are_served_by_nginx() -> None:
     opener = build_opener(ProxyHandler({}))
+    with opener.open("http://nginx/static/app/favicon.svg", timeout=5) as response:
+        assert response.headers.get_content_type() == "image/svg+xml"
+        assert response.read().startswith(b"<svg")
+
     with opener.open("http://nginx/static/css/dashboard.css", timeout=5) as response:
         assert response.headers.get_content_type() == "text/css"
-        assert b".btn" in response.read()
+        css = response.read()
+        assert b".btn" in css
+        assert css.rfind(b"--fx-noise:none") > css.rfind(b"--fx-noise:url(")
 
     for path in (
         "/static/vendor/htmx.js",

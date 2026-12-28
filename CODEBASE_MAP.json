@@ -89,6 +89,9 @@
   "nginx/default.conf": {
     "summary": "Serves application files, compiled CSS and vendor scripts under /static/ and proxies other requests to the internal API."
   },
+  "nginx/static/favicon.svg": {
+    "summary": "Browser tab icon using the ChatHat hat and speech bubble mark."
+  },
   "nginx/static/site.css": {
     "summary": "Public stylesheet declaring support for light and dark color schemes."
   },
@@ -668,7 +671,7 @@
       },
       {
         "name": "test_dashboard_assets_are_served_by_nginx",
-        "summary": "Checks compiled dashboard CSS and same-origin scripts through Nginx.",
+        "summary": "Checks the SVG favicon, compiled dashboard CSS noise override and same-origin scripts through Nginx.",
         "returns": "None"
       },
       {
@@ -3589,7 +3592,7 @@
     "summary": "Locks transitive dashboard build and browser dependencies."
   },
   "frontend/dashboard.css": {
-    "summary": "Tailwind input that scans Jinja templates and enables daisyUI components."
+    "summary": "Tailwind input that scans Jinja templates and disables the embedded daisyUI noise texture for the same-origin image policy."
   },
   "nginx/static/dashboard.js": {
     "summary": "Handles local dashboard forms, invitation links, Alpine disclosure state, and HTMX errors."
@@ -3598,7 +3601,7 @@
     "summary": "Public home page with session-aware navigation, an example chat and planned chatbot features."
   },
   "src/chathat/organizations/templates/base.html": {
-    "summary": "Shared branding, conversation illustration, authentication layout and same-origin dashboard assets."
+    "summary": "Shared branding, favicon, conversation illustration, authentication layout and same-origin dashboard assets."
   },
   "src/chathat/organizations/templates/dashboard.html": {
     "summary": "Team dashboard with permission-gated member loading, an access notice and owner invitations."

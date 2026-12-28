@@ -260,6 +260,7 @@ def test_landing_page_session_navigation(dashboard: Dashboard) -> None:
     visitor = dashboard.browser()
     public = visitor.get("/")
     assert public.status_code == 200
+    assert 'rel="icon" type="image/svg+xml" href="/static/app/favicon.svg"' in public.text
     assert public.headers["cache-control"] == "no-store"
     assert 'href="/register"' in public.text
     assert 'href="/sign-in"' in public.text
