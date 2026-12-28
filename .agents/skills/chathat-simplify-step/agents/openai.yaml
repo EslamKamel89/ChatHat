@@ -1,4 +1,0 @@
-interface:
-  display_name: "Simplify ChatHat Step"
-  short_description: "Review the latest step for simpler code and complete types"
-  default_prompt: "Use $chathat-simplify-step to simplify the latest ChatHat step, split large files where responsibilities separate naturally, fill typing gaps, and verify current official guidance."
