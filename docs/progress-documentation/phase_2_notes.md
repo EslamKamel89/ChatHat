@@ -89,6 +89,7 @@ Verified on 2026-12-28. The RBAC tests use separate dashboard sessions and dispo
 
 - `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q src/chathat/organizations/tests/routes/test_rbac.py` reported 3 passed.
 - `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q --disable-warnings` reported 79 passed and 61 warnings with Nginx running.
+- Rechecked commit `100abdb` with `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -v --tb=short src/chathat/organizations/tests/routes/test_rbac.py`. All 3 focused tests passed. Alembic emitted 3 configuration deprecation warnings.
 
 P02-I05, Invitation and dashboard shell, is next.
 
