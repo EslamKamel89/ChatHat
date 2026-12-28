@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -50,6 +51,21 @@ def client(migrated_url: URL) -> Iterator[TestClient]:
     )
     with TestClient(create_app(config=config), base_url="https://chathat.example") as browser:
         yield browser
+
+
+def test_large_credential_requests_use_field_validation(client: TestClient) -> None:
+    headers = {**REQUEST_HEADERS, "Content-Type": "application/json"}
+    padded = " " * 8192 + json.dumps(REGISTRATION)
+    response = client.post("/auth/register", content=padded, headers=headers)
+    assert response.status_code == 201
+
+    for path in ("/auth/register", "/auth/login", "/invitations/accept"):
+        response = client.post(
+            path, json={**CREDENTIALS, "password": "x" * 9000}, headers=headers
+        )
+        assert response.status_code == 422
+        assert response.json() == {"detail": "Invalid account input"}
+        assert response.headers["Cache-Control"] == "no-store"
 
 
 def test_register_and_login_issue_protected_session(client: TestClient) -> None:

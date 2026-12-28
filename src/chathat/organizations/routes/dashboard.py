@@ -10,7 +10,6 @@ from sqlmodel import col
 from chathat.auth.dependencies.identity import IdentityDependency
 from chathat.auth.dependencies.request import require_auth_request_header
 from chathat.auth.models.user import User
-from chathat.auth.routes.sessions import CredentialRoute
 from chathat.auth.services.authentication import csrf_token
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.request import require_json
@@ -21,11 +20,13 @@ from chathat.organizations.dependencies.rbac import (
 )
 from chathat.organizations.schemas.invitations import InvitationAcceptance
 from chathat.organizations.schemas.rbac import Permission
-from chathat.organizations.services.invitations import accept_invitation, issue_invitation
+from chathat.organizations.services.invitations import (
+    accept_invitation,
+    issue_invitation,
+)
 from chathat.organizations.services.tenant_queries import tenant_users
 
 router = APIRouter()
-acceptance_router = APIRouter(route_class=CredentialRoute)
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
 PAGE_HEADERS = {
     "Cache-Control": "no-store",
@@ -43,7 +44,9 @@ async def sign_in_page(request: Request) -> HTMLResponse:
 
 @router.get("/invitations/accept", response_class=HTMLResponse)
 async def invitation_page(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "accept_invitation.html", headers=PAGE_HEADERS)
+    return templates.TemplateResponse(
+        request, "accept_invitation.html", headers=PAGE_HEADERS
+    )
 
 
 @router.get("/dashboard/view", response_class=HTMLResponse)
@@ -93,7 +96,7 @@ async def create_invitation(
     )
 
 
-@acceptance_router.post(
+@router.post(
     "/invitations/accept",
     status_code=204,
     dependencies=[Depends(require_auth_request_header), Depends(require_json)],

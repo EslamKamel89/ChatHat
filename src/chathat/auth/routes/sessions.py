@@ -1,14 +1,8 @@
-from collections.abc import Callable, Coroutine
-from typing import Any, TypeVar
-
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.exceptions import RequestValidationError
 from fastapi.params import Depends
-from fastapi.responses import JSONResponse, RedirectResponse
-from fastapi.routing import APIRoute
+from fastapi.responses import RedirectResponse
 from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col, select
-from starlette.types import Message
 
 from chathat.auth.dependencies.identity import (
     IdentityDependency,
@@ -36,45 +30,6 @@ from chathat.core.utils.debug import pr
 from chathat.organizations.models.organization import Organization
 
 router = APIRouter()
-MAX_CREDENTIAL_BODY_BYTES = 8 * 1024
-
-
-class CredentialRoute(APIRoute):
-    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        handler = super().get_route_handler()
-
-        async def handle(request: Request) -> Response:
-            bytes_received = 0
-
-            async def receive_limited() -> Message:
-                nonlocal bytes_received
-                message = await request.receive()
-                if message["type"] == "http.request":
-                    bytes_received += len(message.get("body", b""))
-                    if bytes_received > MAX_CREDENTIAL_BODY_BYTES:
-                        pr(
-                            {"limit_bytes": MAX_CREDENTIAL_BODY_BYTES},
-                            "auth.credentials.oversized",
-                        )
-                        raise HTTPException(
-                            status_code=413, detail="Request body too large"
-                        )
-                return message
-
-            try:
-                return await handler(Request(request.scope, receive=receive_limited))
-            except RequestValidationError:
-                pr("Account input failed validation", "auth.credentials.rejected")
-                return JSONResponse(
-                    status_code=422,
-                    content={"detail": "Invalid account input"},
-                    headers={"Cache-Control": "no-store"},
-                )
-
-        return handle
-
-
-credentials_router = APIRouter(route_class=CredentialRoute)
 
 
 def set_session_cookie(response: Response, token: str, secure: bool) -> None:
@@ -90,7 +45,7 @@ def set_session_cookie(response: Response, token: str, secure: bool) -> None:
     )
 
 
-@credentials_router.post(
+@router.post(
     "/auth/register",
     status_code=201,
     dependencies=[
@@ -148,7 +103,7 @@ async def register(
     )
 
 
-@credentials_router.post(
+@router.post(
     "/auth/login",
     dependencies=[
         Depends(require_auth_request_header),

@@ -188,9 +188,11 @@ def test_shared_role_is_protected_and_members_cannot_escalate(scenario: Scenario
         json={"permissions": []},
         headers=owner.csrf,
     ).status_code == 404
-    assert owner.client.post(
+    invalid = owner.client.post(
         ROLES, json={"name": "Escalated", "permissions": ["owner"]}, headers=owner.csrf
-    ).status_code == 422
+    )
+    assert invalid.status_code == 422
+    assert isinstance(invalid.json()["detail"], list)
     assert asyncio.run(scalar(scenario.url, "SELECT count(*) FROM audit_events")) == 0
 
 

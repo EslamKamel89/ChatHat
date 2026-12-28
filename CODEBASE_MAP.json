@@ -188,6 +188,26 @@
       }
     ]
   },
+  "src/chathat/core/middleware/__init__.py": {
+    "summary": "Marks the core middleware package.",
+    "namespace": "chathat.core.middleware"
+  },
+  "src/chathat/core/middleware/validation_error.py": {
+    "summary": "Registers a FastAPI validation error handler that redacts credential inputs and preserves default errors for other endpoints.",
+    "namespace": "chathat.core.middleware.validation_error",
+    "functions": [
+      {
+        "name": "install_validation_error_handler",
+        "parameters": [
+          {
+            "name": "app",
+            "type": "FastAPI"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
   "src/chathat/core/routes/health.py": {
     "summary": "GET /health route returning the typed healthy response or HTTP 503 when the startup flag is unset.",
     "namespace": "chathat.core.routes.health",
@@ -660,7 +680,7 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory wiring configuration, lifespan, health, authentication, organization RBAC, invitations, and dashboard routes.",
+    "summary": "Application factory wiring configuration, lifespan, routes and credential validation error redaction.",
     "namespace": "chathat.main",
     "functions": [
       {
@@ -2364,7 +2384,7 @@
     ]
   },
   "src/chathat/auth/routes/sessions.py": {
-    "summary": "Registers authentication and dashboard routes, bounds credential request bodies, and resolves concurrent duplicate signups through PostgreSQL's email uniqueness constraint.",
+    "summary": "Registers authentication and dashboard routes and resolves concurrent duplicate signups through PostgreSQL's email uniqueness constraint.",
     "namespace": "chathat.auth.routes.sessions",
     "functions": [
       {
@@ -2412,7 +2432,7 @@
         ],
         "returns": "SignedIn",
         "decorators": [
-          "credentials_router.post('/auth/register', status_code=201, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
+          "router.post('/auth/register', status_code=201, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
         ]
       },
       {
@@ -2442,7 +2462,7 @@
         ],
         "returns": "SignedIn",
         "decorators": [
-          "credentials_router.post('/auth/login', dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
+          "router.post('/auth/login', dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
         ]
       },
       {
@@ -2487,15 +2507,6 @@
         "returns": "Response",
         "decorators": [
           "router.post('/auth/logout', status_code=204)"
-        ]
-      }
-    ],
-    "classes": [
-      {
-        "name": "CredentialRoute",
-        "kind": "class",
-        "bases": [
-          "APIRoute"
         ]
       }
     ]
@@ -2547,6 +2558,16 @@
         "decorators": [
           "pytest.fixture"
         ]
+      },
+      {
+        "name": "test_large_credential_requests_use_field_validation",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "None"
       },
       {
         "name": "test_register_and_login_issue_protected_session",
@@ -3615,7 +3636,7 @@
         ],
         "returns": "Response",
         "decorators": [
-          "acceptance_router.post('/invitations/accept', status_code=204, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
+          "router.post('/invitations/accept', status_code=204, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
         ]
       }
     ]
