@@ -90,7 +90,7 @@ The evidence verifies discovery from the repository root and core feature direct
 | [compose.yaml](../../compose.yaml) | Builds the API image using the relocated Dockerfile, supplies an init process and an HTTP health check, and uses Compose's default project network. |
 | [compose.dev.yaml](../../compose.dev.yaml) | Enables source reload, a read-only source bind mount, and a loopback-bound configurable host port. |
 | [.env.example](../../.env.example) | Documents `CHATHAT_DEV_PORT=8000`. |
-| [commands.txt](../../commands.txt) | Records development startup, containerized pytest, and shutdown commands. |
+| [commands.md](../../commands.md) | Records development startup, containerized pytest, and shutdown commands. |
 | [main.py](../../src/chathat/main.py) | Removes the guarded development launcher. The installed `chathat.main:create_app` factory is used by Docker. |
 
 The submitted command `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest` passed. The supplied `down` output confirms removal of `chathat-api-1` and `chathat_default`. A review-time `docker compose -f compose.yaml -f compose.dev.yaml config --quiet` also exited successfully.

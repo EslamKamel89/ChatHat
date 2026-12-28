@@ -17,7 +17,7 @@
   "README.md": {
     "summary": "Project overview, documentation links, and containerized setup, migration, static check, test, and service commands."
   },
-  "commands.txt": {
+  "commands.md": {
     "summary": "Development Compose commands for startup, testing, shutdown, and Alembic migration management."
   },
   "compose.ci.yaml": {
@@ -601,7 +601,7 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory wiring database resources, health, password authentication, and optional Google sign-in.",
+    "summary": "Application factory wiring database resources, health, authentication, and organization RBAC routes.",
     "namespace": "chathat.main",
     "functions": [
       {
@@ -626,7 +626,7 @@
     "summary": "Alembic migration paths, revision-generation options, and console logging configuration without a populated database URL."
   },
   "migrations/env.py": {
-    "summary": "Runs Alembic with shared account, Google flow, session, and organization metadata and validated database URLs.",
+    "summary": "Runs Alembic with shared account, authentication, organization, role, and audit metadata and validated database URLs.",
     "namespace": "migrations.env",
     "functions": [
       {
@@ -1113,7 +1113,7 @@
     "namespace": "chathat.auth"
   },
   "src/chathat/auth/models/user.py": {
-    "summary": "Dashboard account with required organization membership, unique canonical email, and an organization relationship.",
+    "summary": "Dashboard account with required organization membership, unique canonical email, and an optional scoped role assignment.",
     "namespace": "chathat.auth.models.user",
     "classes": [
       {
@@ -1147,6 +1147,16 @@
             "name": "is_owner",
             "type": "bool",
             "default": "Field(default=False)"
+          },
+          {
+            "name": "role_scope_id",
+            "type": "int | None",
+            "default": "Field(default=None)"
+          },
+          {
+            "name": "role_id",
+            "type": "int | None",
+            "default": "Field(default=None)"
           },
           {
             "name": "created_at",
@@ -1201,6 +1211,614 @@
   "src/chathat/organizations/__init__.py": {
     "summary": "Marks the organizations feature package.",
     "namespace": "chathat.organizations"
+  },
+  "src/chathat/organizations/models/role.py": {
+    "summary": "Shared and tenant-owned roles with a generated scope and JSONB grants.",
+    "namespace": "chathat.organizations.models.role",
+    "classes": [
+      {
+        "name": "Role",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int | None",
+            "default": "primary_key_field()"
+          },
+          {
+            "name": "organization_id",
+            "type": "int | None",
+            "default": "Field(default=None, foreign_key='organizations.id', index=True)"
+          },
+          {
+            "name": "scope_id",
+            "type": "int | None",
+            "default": "Field(default=None, sa_column=Column(Integer, Computed('COALESCE(organization_id, 0)', persisted=True), nullable=False))"
+          },
+          {
+            "name": "name",
+            "type": "str",
+            "default": "Field(max_length=80)"
+          },
+          {
+            "name": "permissions",
+            "type": "list[str]",
+            "default": "Field(sa_type=JSONB, nullable=False)"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/organizations/schemas/rbac.py": {
+    "summary": "Permission catalog and request and response schemas for organization RBAC.",
+    "namespace": "chathat.organizations.schemas.rbac",
+    "classes": [
+      {
+        "name": "Permission",
+        "kind": "class",
+        "bases": [
+          "StrEnum"
+        ]
+      },
+      {
+        "name": "RoleGrant",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "permissions",
+            "type": "set[Permission]",
+            "default": "Field(max_length=len(Permission))"
+          }
+        ]
+      },
+      {
+        "name": "RoleCreated",
+        "kind": "class",
+        "bases": [
+          "RoleGrant"
+        ],
+        "properties": [
+          {
+            "name": "name",
+            "type": "str",
+            "default": "Field(min_length=1, max_length=80)"
+          }
+        ]
+      },
+      {
+        "name": "RoleAssignment",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "role_id",
+            "type": "int | None",
+            "default": "Field(ge=1, le=2147483647)"
+          }
+        ]
+      },
+      {
+        "name": "RoleView",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "name",
+            "type": "str"
+          },
+          {
+            "name": "scope_id",
+            "type": "int"
+          },
+          {
+            "name": "permissions",
+            "type": "list[str]"
+          }
+        ]
+      },
+      {
+        "name": "OrganizationView",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "name",
+            "type": "str"
+          }
+        ]
+      },
+      {
+        "name": "MemberView",
+        "kind": "class",
+        "bases": [
+          "BaseModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "email",
+            "type": "str"
+          },
+          {
+            "name": "is_owner",
+            "type": "bool"
+          },
+          {
+            "name": "role_id",
+            "type": "int | None"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/organizations/dependencies/rbac.py": {
+    "summary": "Protects organization routes using owner, CSRF and current role-grant checks.",
+    "namespace": "chathat.organizations.dependencies.rbac",
+    "functions": [
+      {
+        "name": "check_owner",
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "Identity"
+          }
+        ],
+        "returns": "Identity"
+      },
+      {
+        "name": "require_owner",
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          }
+        ],
+        "returns": "Identity"
+      },
+      {
+        "name": "require_owner_write",
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "CsrfProtectedIdentity"
+          }
+        ],
+        "returns": "Identity"
+      },
+      {
+        "name": "require_permission",
+        "parameters": [
+          {
+            "name": "permission",
+            "type": "Permission"
+          }
+        ],
+        "returns": "Callable[[Identity, SessionDependency], Awaitable[Identity]]"
+      }
+    ]
+  },
+  "src/chathat/organizations/services/tenant_queries.py": {
+    "summary": "Builds tenant-member, assignable-role and editable-custom-role queries.",
+    "namespace": "chathat.organizations.services.tenant_queries",
+    "functions": [
+      {
+        "name": "tenant_users",
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "Identity"
+          }
+        ],
+        "returns": "SelectOfScalar[User]"
+      },
+      {
+        "name": "assignable_roles",
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "Identity"
+          }
+        ],
+        "returns": "SelectOfScalar[Role]"
+      },
+      {
+        "name": "custom_roles",
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "Identity"
+          }
+        ],
+        "returns": "SelectOfScalar[Role]"
+      }
+    ]
+  },
+  "src/chathat/organizations/routes/rbac.py": {
+    "summary": "Serves current-organization reads and audited role management using the authenticated tenant.",
+    "namespace": "chathat.organizations.routes.rbac",
+    "functions": [
+      {
+        "name": "role_view",
+        "parameters": [
+          {
+            "name": "role",
+            "type": "Role"
+          }
+        ],
+        "returns": "RoleView"
+      },
+      {
+        "name": "commit_access_change",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "identity",
+            "type": "Identity"
+          },
+          {
+            "name": "action",
+            "type": "str"
+          },
+          {
+            "name": "target_kind",
+            "type": "str"
+          },
+          {
+            "name": "target_id",
+            "type": "int"
+          },
+          {
+            "name": "details",
+            "type": "dict[str, object]"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "get_my_organization",
+        "async": true,
+        "decorators": [
+          "router.get('/me')"
+        ],
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "OrganizationReader"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          }
+        ],
+        "returns": "OrganizationView"
+      },
+      {
+        "name": "list_members",
+        "async": true,
+        "decorators": [
+          "router.get('/members')"
+        ],
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "MemberReader"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          }
+        ],
+        "returns": "list[MemberView]"
+      },
+      {
+        "name": "list_roles",
+        "async": true,
+        "decorators": [
+          "router.get('/roles')"
+        ],
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "OwnerIdentity"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          }
+        ],
+        "returns": "list[RoleView]"
+      },
+      {
+        "name": "create_role",
+        "async": true,
+        "decorators": [
+          "router.post('/roles', status_code=201, dependencies=[Depends(require_json)])"
+        ],
+        "parameters": [
+          {
+            "name": "payload",
+            "type": "RoleCreated"
+          },
+          {
+            "name": "identity",
+            "type": "OwnerWriteIdentity"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          }
+        ],
+        "returns": "RoleView"
+      },
+      {
+        "name": "replace_permissions",
+        "async": true,
+        "decorators": [
+          "router.put('/roles/{role_id}/permissions', dependencies=[Depends(require_json)])"
+        ],
+        "parameters": [
+          {
+            "name": "role_id",
+            "type": "ResourceId"
+          },
+          {
+            "name": "payload",
+            "type": "RoleGrant"
+          },
+          {
+            "name": "identity",
+            "type": "OwnerWriteIdentity"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "response",
+            "type": "Response"
+          }
+        ],
+        "returns": "RoleView"
+      },
+      {
+        "name": "assign_role",
+        "async": true,
+        "decorators": [
+          "router.put('/members/{member_id}/role', status_code=204, dependencies=[Depends(require_json)])"
+        ],
+        "parameters": [
+          {
+            "name": "member_id",
+            "type": "ResourceId"
+          },
+          {
+            "name": "payload",
+            "type": "RoleAssignment"
+          },
+          {
+            "name": "identity",
+            "type": "OwnerWriteIdentity"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "Response"
+      }
+    ]
+  },
+  "src/chathat/organizations/tests/routes/__init__.py": {
+    "summary": "Marks the organization route test package.",
+    "namespace": "chathat.organizations.tests.routes"
+  },
+  "src/chathat/organizations/tests/routes/test_rbac.py": {
+    "summary": "Exercises the permission matrix, live revocation and tenant isolation against disposable PostgreSQL.",
+    "namespace": "chathat.organizations.tests.routes.test_rbac",
+    "functions": [
+      {
+        "name": "scenario",
+        "decorators": [
+          "pytest.fixture"
+        ],
+        "returns": "Iterator[Scenario]"
+      },
+      {
+        "name": "create_role",
+        "parameters": [
+          {
+            "name": "owner",
+            "type": "Actor"
+          },
+          {
+            "name": "permissions",
+            "type": "list[str]"
+          }
+        ],
+        "returns": "int"
+      },
+      {
+        "name": "assignment_path",
+        "parameters": [
+          {
+            "name": "target",
+            "type": "Actor"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "test_permission_matrix_and_live_revocation",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_shared_role_is_protected_and_members_cannot_escalate",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_foreign_and_forged_scope_are_rejected",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      }
+    ],
+    "classes": [
+      {
+        "name": "Actor",
+        "kind": "class",
+        "properties": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "organization_id",
+            "type": "int"
+          },
+          {
+            "name": "user_id",
+            "type": "int"
+          },
+          {
+            "name": "csrf",
+            "type": "dict[str, str]"
+          }
+        ]
+      },
+      {
+        "name": "Scenario",
+        "kind": "class",
+        "properties": [
+          {
+            "name": "url",
+            "type": "URL"
+          },
+          {
+            "name": "owner",
+            "type": "Actor"
+          },
+          {
+            "name": "other",
+            "type": "Actor"
+          },
+          {
+            "name": "member",
+            "type": "Actor"
+          },
+          {
+            "name": "anonymous",
+            "type": "TestClient"
+          },
+          {
+            "name": "shared_id",
+            "type": "int"
+          }
+        ]
+      }
+    ]
+  },
+  "migrations/versions/0005_organization_rbac_add_organization_rbac.py": {
+    "summary": "Creates scoped roles and enforces valid user-to-role assignments.",
+    "namespace": "migrations.versions.0005_organization_rbac_add_organization_rbac",
+    "functions": [
+      {
+        "name": "upgrade",
+        "returns": "None"
+      },
+      {
+        "name": "downgrade",
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/organizations/models/audit_event.py": {
+    "summary": "Audit event with an optional target organization, historical actor identifiers, and JSONB change details.",
+    "namespace": "chathat.organizations.models.audit_event",
+    "classes": [
+      {
+        "name": "AuditEvent",
+        "kind": "class",
+        "bases": ["SQLModel"],
+        "properties": [
+          {"name": "id", "type": "int | None", "default": "Field(default=None, sa_type=BigInteger, primary_key=True)"},
+          {"name": "organization_id", "type": "int | None", "default": "Field(default=None, foreign_key=\"organizations.id\", nullable=True, index=True)"},
+          {"name": "actor_user_id", "type": "int | None", "default": "Field(default=None)"},
+          {"name": "actor_operator_id", "type": "int | None", "default": "Field(default=None, sa_type=BigInteger)"},
+          {"name": "action", "type": "str", "default": "Field(max_length=80)"},
+          {"name": "target_kind", "type": "str", "default": "Field(max_length=80)"},
+          {"name": "target_id", "type": "str", "default": "Field(max_length=100)"},
+          {"name": "details", "type": "dict[str, object]", "default": "Field(sa_type=JSONB, nullable=False)"},
+          {"name": "created_at", "type": "datetime | None", "default": "created_at_field()"}
+        ]
+      }
+    ]
+  },
+  "migrations/versions/0006_access_audit_create_audit_events.py": {
+    "summary": "Creates the audit events table and an index on its nullable organization foreign key.",
+    "namespace": "migrations.versions.0006_access_audit_create_audit_events",
+    "functions": [
+      {"name": "upgrade", "returns": "None"},
+      {"name": "downgrade", "returns": "None"}
+    ]
   },
   "src/chathat/organizations/models/organization.py": {
     "summary": "Organization tenant identity and timestamps.",

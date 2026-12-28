@@ -78,7 +78,19 @@ P02-I04, Custom RBAC and tenant-scoped policies, is next.
 
 ## P02-I04 · Custom RBAC and tenant-scoped policies
 
+Verified on 2026-12-28. The organization routes derive the tenant from the dashboard session. Owners can create custom roles, edit grants, and assign or revoke eligible roles. Shared roles grant access only within the assignee's organization. Grant and assignment changes commit with their audit events.
+
+- Container Ruff and mypy passed. The focused command `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q src/chathat/organizations/tests/routes/test_rbac.py` passed all 3 cases on disposable PostgreSQL.
+- The preceding implementation run passed Alembic upgrade, downgrade, and re-upgrade with no metadata drift, and the full 79-test suite passed with Nginx running.
+
 ## P02-T04 · Custom RBAC and tenant-scoped policies tests
+
+Verified on 2026-12-28. The RBAC tests use separate dashboard sessions and disposable PostgreSQL databases. They cover independent grants, live revocation, CSRF and privilege escalation, forged scope inputs, cross-tenant access, and the database constraints on role assignment.
+
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q src/chathat/organizations/tests/routes/test_rbac.py` reported 3 passed.
+- `docker compose -f compose.yaml -f compose.dev.yaml exec -T api python -m pytest -q --disable-warnings` reported 79 passed and 61 warnings with Nginx running.
+
+P02-I05, Invitation and dashboard shell, is next.
 
 ## P02-I05 · Invitation and dashboard shell
 

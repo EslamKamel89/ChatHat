@@ -2,8 +2,8 @@
 
 > **Source of truth:** [Implementation plan](../chathat-implementation-plan.md#phase-02--organizations-identity-and-authorization), Phase 02.\
 > **Specification:** [ChatHat specification](../chathat-spec.md#3-organizations-authentication-and-authorization), section 3 (Organizations, authentication, and authorization).\
-> **Progress:** 6 / 10 lessons completed (60%).\
-> **Last reviewed:** 2026-12-06.
+> **Progress:** 8 / 10 lessons completed (80%).\
+> **Last reviewed:** 2026-12-28.
 
 ## Lesson progress
 
@@ -17,8 +17,8 @@ Record completed work after verification and link the relevant entry in the [Pha
 | P02-T02 | Test | Email/password authentication | Completed | 2026-12-01 | [Focused and full pytest results](phase_2_notes.md#p02-t02--emailpassword-authentication-tests) | Auth and session tests passed. |
 | P02-I03 | Implement | Google OAuth and account linking | Completed | 2026-12-06 | [Authlib smoke and regression checks](phase_2_notes.md#p02-i03--google-oauth-and-account-linking) | Verified Google sign-in, explicit linking, and one-time state against a stubbed provider. |
 | P02-T03 | Test | Google OAuth and account linking | Completed | 2026-12-06 | [Focused and full pytest results](phase_2_notes.md#p02-t03--google-oauth-and-account-linking-tests) | Verified the Authlib callback and account linking with stubbed Google endpoints and isolated PostgreSQL. |
-| P02-I04 | Implement | Custom RBAC and tenant-scoped policies | Not started | — | — | — |
-| P02-T04 | Test | Custom RBAC and tenant-scoped policies | Not started | — | — | — |
+| P02-I04 | Implement | Custom RBAC and tenant-scoped policies | Completed | 2026-12-28 | [RBAC implementation verification](phase_2_notes.md#p02-i04--custom-rbac-and-tenant-scoped-policies) | Owner-managed roles and tenant-scoped, audited assignments verified. |
+| P02-T04 | Test | Custom RBAC and tenant-scoped policies | Completed | 2026-12-28 | [RBAC test evidence](phase_2_notes.md#p02-t04--custom-rbac-and-tenant-scoped-policies-tests) | Three focused tests and the 79-test regression suite passed. |
 | P02-I05 | Implement | Invitation and dashboard shell | Not started | — | — | — |
 | P02-T05 | Test | Invitation and dashboard shell | Not started | — | — | — |
 
@@ -37,7 +37,7 @@ Record completed work after verification and link the relevant entry in the [Pha
 - [x] PostgreSQL migrations establish organization and account tables and enforce one organization per user.
 - [x] Email/password sign-in and sign-out use secure sessions, with CSRF protection and authenticated dashboard access.
 - [x] Google OAuth validates callback state and nonce and applies the agreed account-linking policy.
-- [ ] Custom roles enforce permissions and tenant boundaries on the server.
+- [x] Custom roles enforce permissions and tenant boundaries on the server.
 - [ ] Organization invitations and permission-gated dashboard views work, including CSRF protection for HTMX mutations.
 - [ ] All 10 lesson rows are marked **Completed** with verification evidence.
 
