@@ -29,7 +29,6 @@
 | [Overall progress](docs/progress-documentation/progress.md) | All phases, completed steps, task counts and next step. Update alongside every authorized phase progress change. |
 | [Phase 01 progress tracker](docs/progress-documentation/phase_01/phase_1.md) | Task status, completion dates, evidence, notes, and phase exit criteria. |
 | [Phase 02 progress tracker](docs/progress-documentation/phase_02/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
-| [Phase 01 and 02 review](docs/progress-documentation/review/plan.md) | Five guided code walkthroughs from application startup through Google sign-in. |
 
 ## Development approach
 

@@ -13,8 +13,8 @@ from chathat.auth.dependencies.request import require_auth_request_header
 from chathat.auth.models.user import User
 from chathat.auth.services.authentication import csrf_token
 from chathat.core.dependencies.database import SessionDependency
-from chathat.core.dependencies.state import AppStateDependency
 from chathat.core.dependencies.request import require_json
+from chathat.core.dependencies.state import AppStateDependency
 from chathat.organizations.dependencies.rbac import (
     CurrentOrganization,
     CurrentRole,
