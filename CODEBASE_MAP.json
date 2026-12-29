@@ -72,7 +72,7 @@
     "summary": "Project overview, documentation and review links, and containerized setup, migration, static check, test, and service commands."
   },
   "commands.md": {
-    "summary": "Development Compose commands for startup, testing, shutdown, and Alembic migration management."
+    "summary": "Bash helpers and examples for development Compose services, API container tests and Alembic migrations."
   },
   "compose.ci.yaml": {
     "summary": "Clears the development API source bind mount so CI exercises source packaged in the image."
@@ -1757,7 +1757,7 @@
     "namespace": "chathat.organizations.tests.routes"
   },
   "src/chathat/organizations/tests/routes/test_dashboard.py": {
-    "summary": "Tests session-aware navigation, registration, invitation redemption, dashboard and HTMX permissions, and CSRF using disposable PostgreSQL.",
+    "summary": "Tests session-aware navigation, registration, page script order, invitation audit events and redemption, dashboard and HTMX permissions, and CSRF using disposable PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_dashboard",
     "functions": [
       {
@@ -1902,6 +1902,16 @@
       },
       {
         "name": "test_concurrent_redemption_creates_one_account",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_page_scripts",
         "parameters": [
           {
             "name": "dashboard",
@@ -3594,14 +3604,20 @@
   "frontend/dashboard.css": {
     "summary": "Tailwind input that scans Jinja templates and disables the embedded daisyUI noise texture for the same-origin image policy."
   },
+  "nginx/static/forms.js": {
+    "summary": "Submits JSON forms, forwards optional CSRF headers, displays errors and follows successful redirects."
+  },
+  "nginx/static/accept_invitation.js": {
+    "summary": "Clears the invitation fragment, adds its token to form data and disables submission when the token is missing."
+  },
   "nginx/static/dashboard.js": {
-    "summary": "Handles local dashboard forms, invitation links, Alpine disclosure state, and HTMX errors."
+    "summary": "Handles dashboard invitation links, Alpine disclosure state and HTMX errors."
   },
   "src/chathat/organizations/templates/landing.html": {
     "summary": "Public home page with session-aware navigation, an example chat and planned chatbot features."
   },
   "src/chathat/organizations/templates/base.html": {
-    "summary": "Shared branding, favicon, conversation illustration, authentication layout and same-origin dashboard assets."
+    "summary": "Shared branding and authentication layout with compiled daisyUI styles, HTMX, a page script block and Alpine."
   },
   "src/chathat/organizations/templates/dashboard.html": {
     "summary": "Team dashboard with permission-gated member loading, an access notice and owner invitations."
@@ -3844,6 +3860,43 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "create_invited_user",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "invitation",
+            "type": "Invitation"
+          },
+          {
+            "name": "password_hash",
+            "type": "str"
+          }
+        ],
+        "returns": "int"
+      },
+      {
+        "name": "invitation_event",
+        "parameters": [
+          {
+            "name": "invitation",
+            "type": "Invitation"
+          },
+          {
+            "name": "action",
+            "type": "str"
+          },
+          {
+            "name": "actor_user_id",
+            "type": "int"
+          }
+        ],
+        "returns": "AuditEvent"
       }
     ]
   },

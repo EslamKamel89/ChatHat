@@ -1,49 +1,77 @@
-# start docker services for dev environment
+# ChatHat development commands
+
+## Bash helpers
+
+From the repository root, paste this block once per terminal session. Keep the same terminal open for the commands below.
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml up --build -d
+chathat_dev() {
+  docker compose -f compose.yaml -f compose.dev.yaml "$@"
+}
+
+chathat_api() {
+  chathat_dev exec api "$@"
+}
+
+chathat_db() {
+  chathat_api python -m alembic "$@"
+}
 ```
 
-# Run tests inside the container
+## Start the development stack
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v
+chathat_dev up --build -d
+chathat_dev ps
 ```
 
-# down command
+## Run tests
+
+Run one suite at a time. The persistence test restarts the isolated test-db service.
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml down
+chathat_api python -m pytest -v
 ```
 
-# command for creating migration
+## Manage database migrations
+
+### Check the database and migration history
+
+Run `current` to see the applied revision and `heads` to see the latest revisions available in the repository.
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml exec api \
-  python -m alembic revision \
-  --rev-id 0001_pgvector \
-  -m "enable pgvector"
+chathat_db current
+chathat_db heads
 ```
 
-# command for applying the latest migration
+### Apply pending migrations
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml exec api \
-  python -m alembic upgrade head
+chathat_db upgrade head
 ```
 
-# command for checking the last migration head
+### Create a migration
+
+Choose one approach. Replace the example message with a description of your change. Alembic generates a fresh revision ID unless you supply a unique one with `--rev-id`.
+
+Start with an empty migration to write the operations yourself.
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml exec api \
-  python -m alembic current
+chathat_db revision -m "Describe the schema change"
 ```
 
-# command for creating migration using auto generation
+Or generate a draft from the model changes against an up-to-date database.
 
 ```bash
-docker compose -f compose.yaml -f compose.dev.yaml exec api \
-  python -m alembic revision --autogenerate \
-  --rev-id 0002_organization_accounts \
-  -m "Create organizations, users, and invitations"
+chathat_db revision --autogenerate -m "Describe the model change"
+```
+
+Review the generated file in `migrations/versions/` before applying it.
+
+## Stop the development stack
+
+This keeps the named database volumes.
+
+```bash
+chathat_dev down
 ```

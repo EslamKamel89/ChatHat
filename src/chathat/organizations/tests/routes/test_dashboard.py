@@ -145,6 +145,9 @@ def test_invitation_creates_account_in_issuing_organization(
     assert pending["token_digest"] == sha256(token.encode("ascii")).hexdigest()
     assert pending["is_owner"] is is_owner
     assert pending["accepted_at"] is None and pending["active"]
+    issued = asyncio.run(invitation_events(dashboard.url, pending["id"]))
+    assert [row["action"] for row in issued] == ["invitation.created"]
+    assert issued[0]["actor_user_id"] == owner.user_id
 
     recipient = dashboard.browser()
     accepted = redeem(recipient, token)
@@ -254,6 +257,26 @@ def test_concurrent_redemption_creates_one_account(dashboard: Dashboard) -> None
         )
         == 1
     )
+
+
+def test_page_scripts(dashboard: Dashboard) -> None:
+    forms = "/static/app/forms.js"
+    expected = {
+        "/": [],
+        "/register": [forms],
+        "/sign-in": [forms],
+        ACCEPT: [forms, "/static/app/accept_invitation.js"],
+        DASHBOARD: [forms, "/static/app/dashboard.js"],
+    }
+    for path, scripts in expected.items():
+        response = dashboard.owner.client.get(path)
+        assert response.status_code == 200
+        assert response.text.count('href="/static/css/dashboard.css"') == 1
+        assert re.findall(r'<script defer src="([^"]+)"', response.text) == [
+            "/static/vendor/htmx.js",
+            *scripts,
+            "/static/vendor/alpine.js",
+        ]
 
 
 def test_landing_page_session_navigation(dashboard: Dashboard) -> None:

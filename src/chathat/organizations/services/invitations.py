@@ -8,7 +8,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from chathat.auth.dependencies.identity import Identity
 from chathat.auth.models.user import User
-from chathat.auth.services.authentication import TOKEN_PATTERN, hash_password, session_digest
+from chathat.auth.services.authentication import (
+    TOKEN_PATTERN,
+    hash_password,
+    session_digest,
+)
 from chathat.core.utils.debug import pr
 from chathat.organizations.models.audit_event import AuditEvent
 from chathat.organizations.models.invitation import Invitation
@@ -31,16 +35,7 @@ async def issue_invitation(
     )
     session.add(invitation)
     await session.flush()
-    session.add(
-        AuditEvent(
-            organization_id=identity.organization_id,
-            actor_user_id=identity.user_id,
-            action="invitation.created",
-            target_kind="invitation",
-            target_id=str(invitation.id),
-            details={"is_owner": is_owner},
-        )
-    )
+    session.add(invitation_event(invitation, "invitation.created", identity.user_id))
     await session.commit()
     pr("issued", title="invitation.create.committed")
     return token
@@ -69,31 +64,41 @@ async def accept_invitation(
             raise HTTPException(404, "Invitation unavailable")
 
         password_hash = await hash_password(payload.password.get_secret_value())
-        statement = (
-            insert(User)
-            .values(
-                organization_id=invitation.organization_id,
-                email=invitation.email,
-                password_hash=password_hash,
-                is_owner=invitation.is_owner,
-            )
-            .on_conflict_do_nothing(index_elements=[col(User.email)])
-            .returning(col(User.id))
-        )
-        user_id = (await session.exec(statement)).scalar_one_or_none()
-        if user_id is None:
-            pr("account_unavailable", title="invitation.accept.rejected")
-            raise HTTPException(409, "An account already uses this invitation email")
-
+        user_id = await create_invited_user(session, invitation, password_hash)
         invitation.accepted_at = datetime.now(timezone.utc)
-        session.add(
-            AuditEvent(
-                organization_id=invitation.organization_id,
-                actor_user_id=user_id,
-                action="invitation.accepted",
-                target_kind="invitation",
-                target_id=str(invitation.id),
-                details={"is_owner": invitation.is_owner},
-            )
-        )
+        session.add(invitation_event(invitation, "invitation.accepted", user_id))
     pr("accepted", title="invitation.accept.committed")
+
+
+async def create_invited_user(
+    session: AsyncSession, invitation: Invitation, password_hash: str
+) -> int:
+    statement = (
+        insert(User)
+        .values(
+            organization_id=invitation.organization_id,
+            email=invitation.email,
+            password_hash=password_hash,
+            is_owner=invitation.is_owner,
+        )
+        .on_conflict_do_nothing(index_elements=[col(User.email)])
+        .returning(col(User.id))
+    )
+    user_id = (await session.exec(statement)).scalar_one_or_none()
+    if user_id is None:
+        pr("account_unavailable", title="invitation.accept.rejected")
+        raise HTTPException(409, "An account already uses this invitation email")
+    return user_id
+
+
+def invitation_event(
+    invitation: Invitation, action: str, actor_user_id: int
+) -> AuditEvent:
+    return AuditEvent(
+        organization_id=invitation.organization_id,
+        actor_user_id=actor_user_id,
+        action=action,
+        target_kind="invitation",
+        target_id=str(invitation.id),
+        details={"is_owner": invitation.is_owner},
+    )

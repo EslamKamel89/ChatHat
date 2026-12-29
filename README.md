@@ -24,6 +24,7 @@
 | [Repository navigation index](CODEBASE_MAP.json) | File responsibilities and declared symbols. Search relevant entries, then inspect source; maintenance rules are in `AGENTS.md`. |
 | [Product specification](docs/chathat-spec.md) | Product requirements, architecture constraints, confirmed decisions, and acceptance criteria. **Primary reference for what ChatHat must do.** |
 | [Implementation plan](docs/chathat-implementation-plan.md) | Phases, implementation steps and paired pytest requirements. |
+| [Development commands](commands.md) | Bash helpers for Docker Compose, pytest and Alembic. |
 | [Development workflow](docs/development-workflow.md) | Checkpoint assignments, nine skills, batch approval and independent review. |
 | [Overall progress](docs/progress-documentation/progress.md) | All phases, completed steps, task counts and next step. Update alongside every authorized phase progress change. |
 | [Phase 01 progress tracker](docs/progress-documentation/phase_01/phase_1.md) | Task status, completion dates, evidence, notes, and phase exit criteria. |
@@ -71,6 +72,16 @@ Mounting only the app directory keeps the built files visible. The shared page
 template loads the tab icon from `/static/app/favicon.svg`. The stylesheet sets
 `--fx-noise` to `none` so daisyUI skips its embedded texture while the image
 policy stays restricted to the same origin.
+
+`base.html` loads the compiled Tailwind and daisyUI stylesheet, then defers
+HTMX, the page’s `scripts` block and Alpine in that order. This lets
+`dashboard.js` register its disclosure component before Alpine starts.
+The landing page needs no additional scripts. Sign-in, registration, invitation acceptance and
+dashboard sign-out share `forms.js` for JSON requests, errors and redirects.
+On the acceptance page, `accept_invitation.js` clears the URL fragment and
+adds the token when the browser builds the form data. A missing token disables
+submission. Only the dashboard loads `dashboard.js` for invitation links,
+disclosure controls and HTMX errors.
 
 Run static checks and pytest inside the API container:
 
