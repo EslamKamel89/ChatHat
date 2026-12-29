@@ -67,21 +67,47 @@ and signs in with the invited email. The HTML dashboard lives at
 template classes or frontend dependencies to refresh the compiled stylesheet.
 
 Nginx serves files from `nginx/static/` at `/static/app/`. The image supplies
-compiled dashboard styles at `/static/css/` and HTMX and Alpine at `/static/vendor/`.
+compiled dashboard styles at `/static/css/` and HTMX, its JSON encoder and Alpine at `/static/vendor/`.
 Mounting only the app directory keeps the built files visible. The shared page
 template loads the tab icon from `/static/app/favicon.svg`. The stylesheet sets
 `--fx-noise` to `none` so daisyUI skips its embedded texture while the image
 policy stays restricted to the same origin.
 
-`base.html` loads the compiled Tailwind and daisyUI stylesheet, then defers
-HTMX, the page’s `scripts` block and Alpine in that order. This lets
-`dashboard.js` register its disclosure component before Alpine starts.
-The landing page needs no additional scripts. Sign-in, registration, invitation acceptance and
-dashboard sign-out share `forms.js` for JSON requests, errors and redirects.
-On the acceptance page, `accept_invitation.js` clears the URL fragment and
-adds the token when the browser builds the form data. A missing token disables
-submission. Only the dashboard loads `dashboard.js` for invitation links,
-disclosure controls and HTMX errors.
+## Frontend conventions
+
+Use HTMX for requests. Sign-in, registration and invitation acceptance use
+`hx-ext="json-enc"` and the required `X-ChatHat-Request` header. Successful
+HTMX sign-in and registration responses redirect to the dashboard. Invitation
+acceptance and sign-out redirect to sign-in. Only successful requests with
+`HX-Request: true` receive the `HX-Redirect` header.
+Sign-out and invitation creation require the session's CSRF header.
+Invitation creation and member loading swap HTML fragments in place.
+
+Define each Alpine component as a **named function at the bottom of its
+owning HTML template**. Call it from `x-data` with parentheses, for example
+`x-data="acceptInvitation()"`. Each call returns a fresh object. Group state,
+computed getters, lifecycle hooks and methods in Vue Options API style.
+Keep bindings short and use unique function names within each page.
+
+Put page functions in the `components` block inside a script with
+`nonce="{{ script_nonce }}"`. The deferred Alpine script runs after the browser
+has defined these functions. Shared feedback lives in `base.html` as
+`requestFeedback()`. Define fragment functions in the parent page so HTMX
+can insert script-free HTML. For example, `dashboard.html` defines
+`invitationLink()` for `invitation_created.html`.
+
+The acceptance page reads the invitation token from the URL fragment, clears
+the fragment and binds the token to a hidden field. A missing token disables submission.
+
+Interactive pages load same-origin HTMX, its JSON extension and standard Alpine.
+Only these pages allow `unsafe-eval` for Alpine expressions. The server generates
+a fresh script nonce per response. Keep untrusted data out of expressions and
+scripts, and render errors as text. The public landing page loads no scripts.
+
+After each code change, [run Black and Prettier](commands.md#format-changed-files)
+on the affected Python and HTML files respectively.
+
+## Verification
 
 Run static checks and pytest inside the API container:
 

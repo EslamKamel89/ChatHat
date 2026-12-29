@@ -55,6 +55,7 @@ def register_owner(client: TestClient, email: str, organization: str) -> Owner:
         headers=AUTH_HEADERS,
     )
     assert response.status_code == 201, response.text
+    assert "HX-Redirect" not in response.headers
     account = response.json()
     return Owner(
         client, account["organization_id"], account["user_id"], account["csrf_token"]
@@ -260,30 +261,99 @@ def test_concurrent_redemption_creates_one_account(dashboard: Dashboard) -> None
 
 
 def test_page_scripts(dashboard: Dashboard) -> None:
-    forms = "/static/app/forms.js"
-    expected = {
-        "/": [],
-        "/register": [forms],
-        "/sign-in": [forms],
-        ACCEPT: [forms, "/static/app/accept_invitation.js"],
-        DASHBOARD: [forms, "/static/app/dashboard.js"],
-    }
-    for path, scripts in expected.items():
-        response = dashboard.owner.client.get(path)
+    browser = dashboard.owner.client
+    landing = browser.get("/")
+    assert landing.status_code == 200
+    assert "<script" not in landing.text
+    assert "unsafe-eval" not in landing.headers["content-security-policy"]
+    assert 'href="/static/css/dashboard.css"' in landing.text
+
+    nonces = set()
+    for path, endpoint in (
+        ("/register", "/auth/register"),
+        ("/sign-in", "/auth/login"),
+        (ACCEPT, ACCEPT),
+        (DASHBOARD, "/auth/logout"),
+        ("/register", "/auth/register"),
+    ):
+        response = browser.get(path)
         assert response.status_code == 200
         assert response.text.count('href="/static/css/dashboard.css"') == 1
         assert re.findall(r'<script defer src="([^"]+)"', response.text) == [
             "/static/vendor/htmx.js",
-            *scripts,
+            "/static/vendor/json-enc.js",
             "/static/vendor/alpine.js",
         ]
+        policy = response.headers["content-security-policy"]
+        scripts = re.findall(r'<script nonce="([^"]+)">', response.text)
+        assert len(scripts) == (2 if path in (ACCEPT, DASHBOARD) else 1)
+        nonce = scripts[0]
+        assert set(scripts) == {nonce}
+        assert nonce not in nonces
+        nonces.add(nonce)
+        assert f"script-src 'self' 'nonce-{nonce}' 'unsafe-eval'" in policy
+        assert "'unsafe-inline'" not in policy
+        assert "frame-ancestors 'none'" in policy
+        assert "form-action 'self'" in policy
+        assert f'hx-post="{endpoint}"' in response.text
+        assert 'hx-swap="none"' in response.text
+        if path != DASHBOARD:
+            assert 'hx-ext="json-enc"' in response.text
+            assert '"X-ChatHat-Request":"1"' in response.text
+        if path == ACCEPT:
+            assert 'name="token"' in response.text and ':value="token"' in response.text
+            assert ':disabled="!token"' in response.text
+            assert "history.replaceState" in response.text
+
+
+def test_htmx_redirects_only_after_success(dashboard: Dashboard) -> None:
+    browser = dashboard.browser()
+    headers = {**AUTH_HEADERS, "HX-Request": "true"}
+    credentials = {"email": "new@example.com", "password": PASSWORD}
+    registration = {**credentials, "organization_name": "New"}
+    created = browser.post("/auth/register", json=registration, headers=headers)
+    assert created.status_code == 201
+    assert created.headers["HX-Redirect"] == DASHBOARD
+    assert browser.get(DASHBOARD).status_code == 200
+
+    denied = browser.post("/auth/logout", headers=headers)
+    assert denied.status_code == 403
+    assert "HX-Redirect" not in denied.headers
+    logout = browser.post(
+        "/auth/logout",
+        headers={**headers, "X-CSRF-Token": created.json()["csrf_token"]},
+    )
+    assert logout.status_code == 204
+    assert logout.headers["HX-Redirect"] == "/sign-in"
+    assert browser.get(DASHBOARD).status_code == 401
+
+    failed = browser.post(
+        "/auth/login", json={**credentials, "password": "wrong"}, headers=headers
+    )
+    assert failed.status_code == 401
+    assert "HX-Redirect" not in failed.headers
+    login_response = browser.post("/auth/login", json=credentials, headers=headers)
+    assert login_response.status_code == 200
+    assert login_response.headers["HX-Redirect"] == DASHBOARD
+
+    token = create_invitation(dashboard.owner, "invited@example.com")
+    guest = dashboard.browser()
+    payload = {"token": token, "password": PASSWORD}
+    accepted = guest.post(ACCEPT, json=payload, headers=headers)
+    assert accepted.status_code == 204
+    assert accepted.headers["HX-Redirect"] == "/sign-in"
+    replay = guest.post(ACCEPT, json=payload, headers=headers)
+    assert replay.status_code == 404
+    assert "HX-Redirect" not in replay.headers
 
 
 def test_landing_page_session_navigation(dashboard: Dashboard) -> None:
     visitor = dashboard.browser()
     public = visitor.get("/")
     assert public.status_code == 200
-    assert 'rel="icon" type="image/svg+xml" href="/static/app/favicon.svg"' in public.text
+    assert (
+        'rel="icon" type="image/svg+xml" href="/static/app/favicon.svg"' in public.text
+    )
     assert public.headers["cache-control"] == "no-store"
     assert 'href="/register"' in public.text
     assert 'href="/sign-in"' in public.text
@@ -303,7 +373,9 @@ def test_landing_page_session_navigation(dashboard: Dashboard) -> None:
     assert "owner@example.com" not in home.text
 
     visitor.cookies.update(owner.client.cookies)
-    logout = owner.client.post("/auth/logout", headers={"X-CSRF-Token": owner.csrf_token})
+    logout = owner.client.post(
+        "/auth/logout", headers={"X-CSRF-Token": owner.csrf_token}
+    )
     assert logout.status_code == 204
     assert visitor.get("/").text == public.text
     assert visitor.get(DASHBOARD).status_code == 401
@@ -316,10 +388,9 @@ def test_registration_page_opens_owner_dashboard(dashboard: Dashboard) -> None:
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store"
     assert 'href="/sign-in"' in page.text
-    assert 'data-json-endpoint="/auth/register"' in page.text
-    assert f'data-success-url="{DASHBOARD}"' in page.text
+    assert 'hx-post="/auth/register"' in page.text
     assert 'autocomplete="new-password"' in page.text
-    assert "data-form-error" in page.text
+    assert 'x-text="error"' in page.text
     for field in ("organization_name", "email", "password"):
         assert f'name="{field}"' in page.text
 
@@ -425,9 +496,9 @@ def test_invitation_mutation_requires_owner_session_and_matching_csrf(
 
     page = owner.client.get("/dashboard", headers={"Accept": "text/html"})
     assert page.status_code == 200 and page.url.path == DASHBOARD
-    hx_headers = re.search(r"hx-headers='([^']+)'", page.text)
-    assert hx_headers is not None
-    headers = json.loads(unescape(hx_headers.group(1)))
-    assert headers == {"X-CSRF-Token": owner.csrf_token}
+    hx_headers = re.findall(r"hx-headers='([^']+)'", page.text)
+    assert len(hx_headers) == 2
+    logout_headers, headers = [json.loads(unescape(value)) for value in hx_headers]
+    assert logout_headers == headers == {"X-CSRF-Token": owner.csrf_token}
     assert owner.client.post(INVITATIONS, data=data, headers=headers).status_code == 201
     assert asyncio.run(scalar(dashboard.url, "SELECT count(*) FROM invitations")) == 2

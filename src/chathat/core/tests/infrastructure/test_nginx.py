@@ -69,9 +69,7 @@ def test_dashboard_assets_are_served_by_nginx() -> None:
     for path in (
         "/static/vendor/htmx.js",
         "/static/vendor/alpine.js",
-        "/static/app/forms.js",
-        "/static/app/accept_invitation.js",
-        "/static/app/dashboard.js",
+        "/static/vendor/json-enc.js",
     ):
         with opener.open(f"http://nginx{path}", timeout=5) as response:
             assert response.headers.get_content_type() in {

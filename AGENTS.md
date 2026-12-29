@@ -37,6 +37,11 @@ Treat each implementation ID and matching pytest ID as a single step. Integrate 
 - **Widget:** Cross-origin iframe, domain restrictions, same-tab resumption, serialized turns and SSE completion/reconnection contracts. Nginx must not buffer streaming responses.
 - **Privacy:** Retention, access control and deletion apply to transcripts, checkpoints and traces. Never log secrets or expose another tenant's data.
 
+## Formatting and frontend conventions
+
+- After every code change, run Black on changed Python files and the pinned Prettier with the Jinja parser on changed HTML templates before verification. Limit formatting to the files being edited, preserve unrelated changes and check Jinja rendering. See [development commands](commands.md).
+- Define Alpine components as named functions at the bottom of their owning HTML template. Call them with parentheses in `x-data` (for example, `x-data="acceptInvitation()"`). Return a fresh object in Vue Options API style. Group state, computed getters, lifecycle hooks and methods together. Use the base template for shared behavior and the parent page for components used by HTMX fragments. Follow the [frontend conventions](README.md#frontend-conventions).
+
 ## Developer debugging
 
 - In Python application changes, use `pr(value, title="operation.outcome")` from `chathat.core.utils.debug` where it helps trace execution. The helper writes to stderr when `CHATHAT_DEBUG` is enabled and returns the original value. Use a specific title that names the operation and the outcome, branch, or stage.

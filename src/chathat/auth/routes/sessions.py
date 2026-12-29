@@ -78,6 +78,8 @@ async def register(
             await revoke_session(session, previous_token)
         token = issue_session(session, user_id)
     set_session_cookie(response, token, secure)
+    if request.headers.get("HX-Request") == "true":
+        response.headers["HX-Redirect"] = "/dashboard/view"
     pr(
         {"previous_cookie_present": previous_token is not None},
         "auth.register.succeeded",
@@ -123,6 +125,8 @@ async def login(
             await revoke_session(session, previous_token)
         token = issue_session(session, user.id)
     set_session_cookie(response, token, secure)
+    if request.headers.get("HX-Request") == "true":
+        response.headers["HX-Redirect"] = "/dashboard/view"
     pr({"previous_cookie_present": previous_token is not None}, "auth.login.succeeded")
     return SignedIn(
         user_id=user.id,
@@ -157,6 +161,7 @@ async def dashboard(
 
 @router.post("/auth/logout", status_code=204)
 async def logout(
+    request: Request,
     identity: CsrfProtectedIdentity,
     state: AppStateDependency,
     session: SessionDependency,
@@ -167,5 +172,7 @@ async def logout(
     secure = secure_cookies(state.config)
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
     delete_session_cookie(response, secure)
+    if request.headers.get("HX-Request") == "true":
+        response.headers["HX-Redirect"] = "/sign-in"
     pr("Session revocation committed", "auth.logout.succeeded")
     return response

@@ -1,20 +1,64 @@
 {% extends "base.html" %}
-{% block title %}Accept invitation · ChatHat{% endblock %}
+{% block title %}
+  Accept invitation · ChatHat
+{% endblock %}
 {% block intro %}Your team is waiting for you.{% endblock %}
 {% block content %}
-<h1 class="text-4xl font-bold tracking-tight">Join your team</h1>
-<p class="mt-3 text-base-content/75">Create a password to accept your invitation. Then sign in with the email address that received it.</p>
-<form class="mt-9 grid gap-5" method="post" action="/invitations/accept" data-json-endpoint="/invitations/accept"
-      data-success-url="/sign-in" data-invitation-acceptance>
-  <label class="grid gap-2 text-sm font-medium">Create a password
-    <input class="input h-12 w-full rounded-xl font-normal focus:outline-primary" type="password" name="password"
-           autocomplete="new-password" placeholder="At least 6 characters" minlength="6" maxlength="256" required>
-  </label>
-  <button class="btn btn-primary h-12 rounded-xl text-base" type="submit">Accept invitation <span aria-hidden="true">→</span></button>
-  <p class="text-sm text-error" role="alert" data-form-error hidden></p>
-</form>
+  <h1 class="text-4xl font-bold tracking-tight">Join your team</h1>
+  <p class="mt-3 text-base-content/75">
+    Create a password to accept your invitation. Then sign in with the email
+    address that received it.
+  </p>
+  <form
+    class="mt-9 grid gap-5"
+    method="post"
+    hx-post="/invitations/accept"
+    hx-ext="json-enc"
+    hx-headers='{"X-ChatHat-Request":"1"}'
+    hx-swap="none"
+    hx-disabled-elt="find button"
+    x-data="acceptInvitation()"
+  >
+    <input type="hidden" name="token" :value="token" />
+    <p class="text-sm text-error" role="alert" hidden :hidden="!!token">
+      Open the original invitation link before continuing.
+    </p>
+    <label class="grid gap-2 text-sm font-medium"
+      >Create a password
+      <input
+        class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
+        type="password"
+        name="password"
+        autocomplete="new-password"
+        placeholder="At least 6 characters"
+        minlength="6"
+        maxlength="256"
+        required
+      />
+    </label>
+    <button
+      class="btn btn-primary h-12 rounded-xl text-base"
+      type="submit"
+      disabled
+      :disabled="!token"
+    >
+      Accept invitation <span aria-hidden="true">→</span>
+    </button>
+    <p class="text-sm text-error" role="alert" x-text="error"></p>
+  </form>
 {% endblock %}
-{% block scripts %}
-  <script defer src="/static/app/forms.js"></script>
-  <script defer src="/static/app/accept_invitation.js"></script>
+{% block components %}
+  <script nonce="{{ script_nonce }}">
+    function acceptInvitation() {
+      return {
+        token: "",
+
+        init() {
+          this.token = window.location.hash.slice(1);
+          if (this.token)
+            history.replaceState(null, "", window.location.pathname);
+        },
+      };
+    }
+  </script>
 {% endblock %}

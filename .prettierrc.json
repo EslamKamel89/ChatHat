@@ -1,0 +1,11 @@
+{
+  "overrides": [
+    {
+      "files": "src/chathat/**/templates/**/*.html",
+      "options": {
+        "plugins": ["./frontend/node_modules/prettier-plugin-jinja-template/lib/index.js"],
+        "parser": "jinja-template"
+      }
+    }
+  ]
+}

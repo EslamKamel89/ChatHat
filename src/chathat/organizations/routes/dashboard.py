@@ -1,4 +1,5 @@
 from pathlib import Path
+from secrets import token_urlsafe
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request, Response
@@ -37,6 +38,24 @@ PAGE_HEADERS = {
 }
 
 
+def interactive_page(
+    request: Request, template: str, **context: object
+) -> HTMLResponse:
+    nonce = token_urlsafe(24)
+    policy = PAGE_HEADERS["Content-Security-Policy"]
+    return templates.TemplateResponse(
+        request,
+        template,
+        {**context, "script_nonce": nonce},
+        headers={
+            **PAGE_HEADERS,
+            "Content-Security-Policy": (
+                f"{policy}; script-src 'self' 'nonce-{nonce}' 'unsafe-eval'"
+            ),
+        },
+    )
+
+
 @router.get("/", response_class=HTMLResponse)
 async def landing_page(
     request: Request, signed_in: Annotated[bool, Depends(has_active_session)]
@@ -48,37 +67,32 @@ async def landing_page(
 
 @router.get("/sign-in", response_class=HTMLResponse)
 async def sign_in_page(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "sign_in.html", headers=PAGE_HEADERS)
+    return interactive_page(request, "sign_in.html")
 
 
 @router.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(request, "register.html", headers=PAGE_HEADERS)
+    return interactive_page(request, "register.html")
 
 
 @router.get("/invitations/accept", response_class=HTMLResponse)
 async def invitation_page(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request, "accept_invitation.html", headers=PAGE_HEADERS
-    )
+    return interactive_page(request, "accept_invitation.html")
 
 
 @router.get("/dashboard/view", response_class=HTMLResponse)
 async def dashboard_page(
     request: Request, identity: IdentityDependency, session: SessionDependency
 ) -> HTMLResponse:
-    return templates.TemplateResponse(
+    return interactive_page(
         request,
         "dashboard.html",
-        {
-            "email": identity.email,
-            "is_owner": identity.is_owner,
-            "can_read_members": await has_permission(
-                identity, session, Permission.MEMBERS_READ
-            ),
-            "csrf": csrf_token(identity.token),
-        },
-        headers=PAGE_HEADERS,
+        email=identity.email,
+        is_owner=identity.is_owner,
+        can_read_members=await has_permission(
+            identity, session, Permission.MEMBERS_READ
+        ),
+        csrf=csrf_token(identity.token),
     )
 
 
@@ -116,7 +130,10 @@ async def create_invitation(
     dependencies=[Depends(require_auth_request_header), Depends(require_json)],
 )
 async def redeem_invitation(
-    payload: InvitationAcceptance, session: SessionDependency
+    request: Request, payload: InvitationAcceptance, session: SessionDependency
 ) -> Response:
     await accept_invitation(session, payload)
-    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+    response = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    if request.headers.get("HX-Request") == "true":
+        response.headers["HX-Redirect"] = "/sign-in"
+    return response

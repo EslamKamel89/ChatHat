@@ -25,6 +25,17 @@ chathat_dev up --build -d
 chathat_dev ps
 ```
 
+## Format changed files
+
+After each code change, run Black on changed Python files and Prettier on changed HTML templates. Run from the repository root with Black installed. Run `npm --prefix frontend ci` once after checkout and again when the lockfile changes. Use the pinned Prettier CLI below so the root `.prettierrc.json` applies the `jinja-template` parser to HTML files under feature template directories. Avoid forcing the default HTML parser. Substitute your edited files, including new files. Skip a command if there are no changes of that type.
+
+```bash
+black src/chathat/organizations/routes/dashboard.py
+frontend/node_modules/.bin/prettier --write src/chathat/organizations/templates/dashboard.html
+```
+
+Inspect the formatted diff before testing. Check Jinja blocks, HTML attribute quoting and inline scripts in the rendered pages. Rebuild Nginx when changing template classes or frontend dependencies.
+
 ## Run tests
 
 Run one suite at a time. The persistence test restarts the isolated test-db service.
