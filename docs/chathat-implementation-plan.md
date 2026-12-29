@@ -1,6 +1,6 @@
 # ChatHat — Implementation Plan
 
-> **Status:** Phased development plan. Progress is tracked separately.
+> **Status:** Revision 1.6. See [overall progress](progress-documentation/progress.md) for the current step.
 > **Baseline** `docs/chathat-spec.md` v0.4.6, including TECH-014–TECH-015, Q001–Q061, and INFRA-001–INFRA-006.\
 > **Repository:** https://github.com/EslamKamel89/ChatHat  
 > **Created:** 2026-11-08  
@@ -10,11 +10,11 @@
 
 Follow the [development workflow](development-workflow.md). Codex implements each step directly, writes and runs deterministic pytest coverage, and presents each verified batch for developer review before staging. Inspect the checkout and actual test results for implementation state. The specification governs requirements and this plan governs order.
 
-Every user-facing implementation and test pair includes a reachable, working UI connected to the backend and verified end to end. Apply the [feature completion criteria](development-workflow.md#feature-completion) before advancing. Do not defer the first usable interface to Phase 10.
+Every user-facing step includes a reachable, working UI connected to the backend and verified end to end. Apply the [feature completion criteria](development-workflow.md#feature-completion) before advancing. Do not defer the first usable interface to Phase 10.
 
 Use real PostgreSQL/pgvector, Redis and Celery when verifying their behavior. Mock external providers. Include permission failures, boundaries, rollback and tenant isolation where relevant.
 
-**Naming:** `Pxx-Iyy` = implementation; `Pxx-Tyy` = its immediately following test task. A phase is complete only after all paired tests pass, migrations work from a clean database, and the phase's end-to-end increment is demonstrable.
+**One ID per step.** From Phase 03, `Pxx-Iyy` covers implementation, the **Try it** demonstration and the required **Verify** checks. Write and run tests alongside each batch. Keep the step open until its checks pass and evidence is recorded. Each phase also requires a clean database migration and an end-to-end demonstration. Phases 01 and 02 retain their original identifiers for historical evidence.
 
 **Container execution contract:** All development and production services run under Docker Compose. Nginx is a separate Compose service and the only public HTTP entry point; FastAPI runs behind it. Introduce the Dockerfile, base/dev Compose files, Nginx and PostgreSQL/pgvector in Phase 01. Add Redis/Celery when needed in Phase 05, and Celery Beat when scheduled jobs first require it. Tests and Alembic run in containers; production uses a Compose override, TLS, persistent data, backups, and hardened network exposure.
 
@@ -26,23 +26,36 @@ Use real PostgreSQL/pgvector, Redis and Celery when verifying their behavior. Mo
 
 **Scope gates, not extra questionnaires:** Before implementing provider-specific integrations, select a compatible provider and validate contracts. Before production release, resolve payment eligibility, data protection, retention, operational budgets and measurable release thresholds. These do not block planning or the early phases.
 
+## How to verify a step from Phase 03 onward
+
+Each **Try it** paragraph is a reproducible demonstration for the step. Deliver the smallest working path first. For each additional action, connect the route, storage, permissions and UI before starting another action. Repeat the demonstration after a refresh or restart where applicable. Test a meaningful failure and verify which data changed. A phase exit combines working steps.
+
+- **Browser evidence.** Starting at P03-I01, exercise the actual controls through Nginx. Establish Playwright coverage for the first staff journey and extend it with each feature. Obtain dependency approval before installation. Record browser observations alongside pytest results. Template assertions alone cannot establish that clicks, redirects and partial updates work.
+- **Repeatable demo.** Start a restricted, idempotent development-only command in P03-I01. Prepare fictional Northstar and Cedar organizations with distinct owners and members. Extend the same scenario with test plans, bots, shared knowledge bases and a TXT refund policy as they become available. Keep staff bootstrap separate. Never run demo setup during production startup or against automated test databases. Use isolated fixtures for automated checks. Verify a second run creates no duplicates.
+- **Two perspectives.** Use customer navigation for customer outcomes and separately authenticated staff navigation for operations. Add each staff view with its feature, checking its own permission and redaction. Every tenant-owned action must still reject foreign identifiers, even on direct requests.
+- **Localization from the start.** Introduce translation catalogs and direction-aware layouts with the staff shell. Include new labels, errors, empty states and HTMX fragments as each screen ships. Smoke-test a right-to-left fixture early. Phase 10 completes coverage and language choice once the supported list is approved.
+- **External services.** Keep provider boundaries deterministic in automated tests. Demonstrate costs with explicit synthetic amounts in isolation until pricing is approved. No live chargeable operation may bypass reservations or invent a conversion rule. Feature previews stay private until their release gates pass.
+- **Internal work.** When no human-facing UI exists, provide an executable integration scenario or operational drill with observable pass and failure conditions. Include the exact safe command and expected result in the delivery notes.
+
 ## Phase map
 
-| Phase | Focus | Implementation tasks | Pytest tasks | Total |
-|---|---|---:|---:|---:|
-| 01 — Containerized application foundation | Organize FastAPI by feature and run it inside Docker Compose with Nginx, typed settings, PostgreSQL/pgvector, Alembic and pytest/CI. | 7 | 7 | 14 |
-| 02 — Organizations, identity and authorization | Establish shared-table multi-tenancy and secure organization-level access before introducing tenant-owned features. | 5 | 5 | 10 |
-| 03 — Plans, entitlements and credit ledger | Make usage and cost enforcement part of the platform before invoking chargeable models; use manually provisioned plans. | 3 | 3 | 6 |
-| 04 — Chatbot configuration and knowledge-base relationships | Build the tenant-facing chatbot lifecycle and document/knowledge-base associations before ingestion. | 4 | 4 | 8 |
-| 05 — Document library and asynchronous ingestion | Implement canonical organization-owned documents, safe parsing, ingestion, shared embeddings and publication. | 6 | 6 | 12 |
-| 06 — Retrieval and grounded RAG answers | Implement secure hybrid search, evidence selection and model orchestration with predictable fallback behavior. | 5 | 5 | 10 |
-| 07 — Checkpoint-authoritative conversations and memory | Implement Q058/Q061: LangGraph checkpoints hold complete original messages; summaries and context windows are derived. | 5 | 5 | 10 |
-| 08 — Streaming website widget and domain security | Deliver the installable cross-origin iframe widget, browser lifecycle, SSE transport and support actions. | 5 | 5 | 10 |
-| 09 — Answer inspection, operations and privacy | Make retrieval evidence, model behavior and tenant activity observable without exposing secrets. | 3 | 3 | 6 |
-| 10 — Internationalization and customer-ready dashboard | Complete localized management journeys and the full chatbot customization experience. | 3 | 3 | 6 |
-| 11 — Payments and subscription lifecycle | Integrate a verified international payment provider only after onboarding/legal feasibility is resolved. | 3 | 3 | 6 |
-| 12 — Production Compose, operations and release | Harden Nginx/TLS, Compose deployments, backups, performance and security before launch. | 5 | 5 | 10 |
-| **Total** | | **54** | **54** | **108** |
+[Staff access and credits](#phase-03--plans-entitlements-and-credit-ledger) · [Chatbots](#phase-04--chatbot-configuration-and-knowledge-base-relationships) · [Documents](#phase-05--document-library-and-asynchronous-ingestion) · [Playground](#phase-06--retrieval-and-grounded-rag-answers) · [Memory](#phase-07--checkpoint-authoritative-conversations-and-memory) · [Widget](#phase-08--streaming-website-widget-and-domain-security) · [Operations](#phase-09--answer-inspection-operations-and-privacy) · [Localization](#phase-10--internationalization-and-customer-ready-dashboard) · [Billing](#phase-11--payments-and-subscription-lifecycle) · [Release](#phase-12--production-compose-operations-and-release)
+
+| Phase | Focus | Steps |
+|---|---|---:|
+| 01 — Containerized application foundation | Organize FastAPI by feature and run it inside Docker Compose with Nginx, typed settings, PostgreSQL/pgvector, Alembic and pytest/CI. | 7 |
+| 02 — Organizations, identity and authorization | Establish shared-table multi-tenancy and secure organization-level access before introducing tenant-owned features. | 5 |
+| 03 — Plans, entitlements and credit ledger | Give staff a separate workspace and make each plan and credit change visible to its intended audience. | 7 |
+| 04 — Chatbot configuration and knowledge-base relationships | Build the chatbot editor one usable action at a time. | 7 |
+| 05 — Document library and asynchronous ingestion | Finish a complete TXT path before adding other formats. Show every processing stage in the document library. | 8 |
+| 06 — Retrieval and grounded RAG answers | Grow one dashboard playground from search results to an inspectable, single-turn answer. | 8 |
+| 07 — Checkpoint-authoritative conversations and memory | Extend the playground into recoverable multi-turn chat while keeping original messages authoritative. | 7 |
+| 08 — Streaming website widget and domain security | Use a reusable test website on a separate origin and evolve the visitor experience there. | 8 |
+| 09 — Answer inspection, operations and privacy | Extend the evidence and diagnostics already attached to answers. Give operators safe ways to investigate and recover failures. | 5 |
+| 10 — Internationalization and customer-ready dashboard | Finish translations and refine existing journeys across pages, languages and viewports. | 4 |
+| 11 — Payments and subscription lifecycle | Exercise the full payment journey in a provider sandbox before taking live payments. | 3 |
+| 12 — Production Compose, operations and release | Rehearse deployment, recovery and measurable release gates through Nginx on isolated infrastructure. | 5 |
+| **Total** | | **74** |
 
 ## Phase 01 — Containerized application foundation
 
@@ -162,399 +175,579 @@ Test invitation lifecycle, permission-gated views, HTML responses and CSRF on HT
 
 ## Phase 03 — Plans, entitlements and credit ledger
 
-**Focus:** Make usage and cost enforcement part of the platform before invoking chargeable models; use manually provisioned plans.
+**Focus** — Give staff a separate workspace and make each plan and credit change visible to its intended audience.
 
-**Exit deliverable:** An auditable, concurrency-safe credit/entitlement core.
+**Exit deliverable** — Provision a test workspace, verify the owner’s limits and reconcile its credit movements without a payment provider.
 
-### P03-I01 — Implement: Plan catalog and manual provisioning
+[Phase 03 tracker](progress-documentation/phase_03/phase_3.md)
 
-Model plan entitlements, usage ceilings, monthly credit grants and audited admin provisioning independent of payment APIs.
+### P03-I01 — Implement: Platform operator access
 
-### P03-T01 — Test: Plan catalog and manual provisioning
+Implement [USR-005](chathat-spec.md#11-users-and-roles) and [AUTH-010](chathat-spec.md#3-organizations-authentication-and-authorization) with a separate PlatformOperator identity, credentials, session and server-side permissions. No customer membership or organization_id. Document a restricted bootstrap command to create, authorize and disable staff. Add a staff sign-in page, restricted home and sign-out. Deliver sign-in first, then test revocation and customer denial. Introduce the demo command, Playwright coverage and translation catalog alongside this journey.
 
-Test entitlement checks, manual grants, authorization, audit records and downgrade blocking.
+**Try it** — Create a test operator, sign in through the staff page and sign out. Sign in again, then disable the operator during the active session. The next request loses access. A customer owner cannot enter.
 
-### P03-I02 — Implement: Credit ledger and reservation state machine
+**Verify** — Exercise session isolation, revocation, CSRF, denied direct requests, bootstrap replay and safe audit records for privileged actions. Verify the sign-in journey through Nginx.
 
-Implement append-only credit movements, available/reserved/consumed accounting, atomic reservations and idempotency keys. Accept validated credit amounts from trusted server-side callers. Keep usage conversion outside the ledger.
+### P03-I02 — Implement: Organization and user directory
 
-### P03-T02 — Test: Credit ledger and reservation state machine
+Add permission-gated navigation, paginated organization and user lists, workspace filters and an empty state. Display only necessary account identifiers and access levels. Keep this view read-only.
 
-Test concurrent reservations, insufficient funds, duplicate operations and invariants against PostgreSQL.
+**Try it** — From Staff → Users, switch between two fictional workspaces, page through users and clear the filter. Each row names the correct organization.
 
-### P03-I03 — Implement: Credit settlement and period lifecycle
+**Verify** — Check pagination, malformed filters, empty results and direct URL denial. Never expose credentials, private tenant content or unrelated fields.
 
-Settle the credit charge supplied by pricing for measured usage, release unused reservations, handle adjustments, period resets and recovery of stale reservations.
+### P03-I03 — Implement: Audit event explorer
 
-### P03-T03 — Test: Credit settlement and period lifecycle
+Add a separate audit permission. Filter paginated events by workspace, action and actor. Distinguish customer and staff actors and show timestamp, action and target without raw payloads.
 
-Test exact settlement, failed calls, retries, rollover policy placeholders and crash-recovery paths. Supply synthetic credit amounts without configuring rates. Verify that replaying a settled operation after a pricing change cannot reprice it or charge it twice.
+**Try it** — Issue a member invitation as a demo owner. Find its event in Staff → Audit events, then filter to the other workspace and see it disappear.
+
+**Verify** — Test actor attribution, redaction, stable ordering and independent access to users and audit pages. Include platform events without a tenant.
+
+### P03-I04 — Implement: Development plan catalog
+
+Let authorized staff create and inspect development plans with entitlements, usage ceilings and monthly grants. Validate inputs and audit changes. Keep illustrative values out of production defaults.
+
+**Try it** — From Staff → Plans, save a test plan and reopen it. Submit an invalid limit and see a field error with the saved plan intact.
+
+**Verify** — Verify persisted values, validation boundaries, permissions and audit history. Confirm catalog actions alone cannot provision an organization.
+
+### P03-I05 — Implement: Manual provisioning and owner plan view
+
+Add a separate provisioning permission. Resolve the target organization server-side, preview the plan and confirm assignment without live payments. Show effective limits in the owner’s Plan page. Keep grant terms separate from booked credit movements until step 06.
+
+**Try it** — Provision Northstar, then sign in as its owner and verify the plan and limits. A second owner sees only their own plan. Check the operator, action and target in Audit events.
+
+**Verify** — Test entitlement enforcement, blocked downgrades using supplied usage fixtures, duplicate submission, forged targets, audit atomicity and no state change on denial. Repeat the limit checks with actual bots and documents in Phases 04 and 05. Customers cannot grant credits.
+
+### P03-I06 — Implement: Credit ledger and reservations
+
+Book each eligible plan grant once, including prior provisioning. Use append-only movements, atomic reservations and idempotency keys. Accept validated amounts from trusted callers only. Add owner Usage and authorized staff balance views.
+
+**Try it** — In an isolated demo, reserve 30 of 100 synthetic credits. Refresh Usage and see 70 available and 30 reserved. Repeating the operation leaves the same balance.
+
+**Verify** — Race reservations against PostgreSQL, test duplicate grants, insufficient funds, unauthorized reads and balance invariants. Never accept a client-selected charge.
+
+### P03-I07 — Implement: Settlement and monthly periods
+
+Settle measured usage supplied by pricing, release unused credits and handle adjustments, stale reservations and period changes. Show movements and period history. Keep Q059 conversion, retry and rollover policies open until approved.
+
+**Try it** — Settle 20 of the 30 reserved demo credits. Usage shows 80 available, zero reserved and 20 consumed. Inspect a failed operation and advance an isolated test clock to the next period.
+
+**Verify** — Test recovery after interruption, failed calls, retries, partial release and period boundaries using explicit test policies. Replaying after a price change must never reprice or charge twice.
 
 ## Phase 04 — Chatbot configuration and knowledge-base relationships
 
-**Focus:** Build the tenant-facing chatbot lifecycle and document/knowledge-base associations before ingestion.
+**Focus** — Build the chatbot editor one usable action at a time.
 
-**Exit deliverable:** A manageable, publishable chatbot configuration.
+**Exit deliverable** — Create two bots, attach a shared knowledge base and publish an immutable configuration. Staff can inspect authorized counts and publication status.
 
-### P04-I01 — Implement: Industry templates and chatbot entities
+[Phase 04 tracker](progress-documentation/phase_04/phase_4.md)
 
-Model industry templates, chatbots, branding, rules, languages and managed retrieval strategy selection.
+### P04-I01 — Implement: Create and list chatbots
 
-### P04-T01 — Test: Industry templates and chatbot entities
+Offer an owner a template picker, first draft, tenant-scoped list and edit link. Copy editable settings, preserve centrally managed policies and enforce plan limits. Add staff counts.
 
-Test template cloning, tenant ownership, validation and immutability of platform-controlled policies.
+**Try it** — From Chatbots, create a bot from a template, refresh and reopen it. Try exceeding the test plan limit.
 
-### P04-I02 — Implement: Draft/publish and configuration versions
+**Verify** — Verify independent template copies, plan enforcement, empty lists, invalid input and cross-organization denial.
 
-Implement editable drafts, immutable published revisions and effective configuration resolution for each new message.
+### P04-I02 — Implement: Identity and visual preview
 
-### P04-T02 — Test: Draft/publish and configuration versions
+Edit name, logo, welcome message, colors, position, fonts, dimensions, launcher and message styles. Render a live dashboard preview using the saved settings.
 
-Test publication transitions, version immutability, old conversation/new-message semantics and unauthorized publish.
+**Try it** — Change the name and accent color, preview the launcher at two sizes, save and reopen. Invalid branding leaves the last valid draft intact.
 
-### P04-I03 — Implement: Knowledge-base entities and chatbot attachments
+**Verify** — Test validation, safe rendering, responsive layout, logo ownership and persistence. This is a visual preview until Phase 06.
 
-Create reusable organization-scoped knowledge bases and chatbot↔KB associations with secure membership constraints.
+### P04-I03 — Implement: Instructions and business rules
 
-### P04-T03 — Test: Knowledge-base entities and chatbot attachments
+Add language settings and a draft editor for template prompts and customer guidance. Show which safety controls and retrieval strategies are managed by ChatHat.
 
-Test many-to-many membership, cross-tenant attachment denial and published bot retrieval scope.
+**Try it** — Edit a return policy, reload the draft, then try to override a protected setting and see the change rejected.
 
-### P04-I04 — Implement: Chatbot management dashboard
+**Verify** — Test validation, unauthorized updates and server enforcement of policy boundaries. Review rendered text without executing it.
 
-Build CRUD, template selection, branding preview, rules editing and publishing using Jinja2/HTMX.
+### P04-I04 — Implement: Domains, availability and support
 
-### P04-T04 — Test: Chatbot management dashboard
+Configure permitted hosts, timezone, business hours, forced status and support destinations. Add a preview at a chosen time. Share policy evaluation with the later widget.
 
-Test form validation, authorization, versioned publish and server-rendered partials.
+**Try it** — Preview an after-hours visit, force online, then remove the override. Confirm the scheduled offline state and support action return.
+
+**Verify** — Test invalid hosts and links, daylight-saving boundaries, override persistence and tenant isolation. No public endpoint yet.
+
+### P04-I05 — Implement: Knowledge-base management
+
+Create, rename and list organization-owned knowledge bases with document counts, assignment status and an empty state.
+
+**Try it** — From Knowledge, create Policies and rename it. Reopen it and confirm it starts with zero documents.
+
+**Verify** — Test naming boundaries, persistence, permissions and attempts to open another workspace’s knowledge base.
+
+### P04-I06 — Implement: Attach knowledge bases
+
+Let managers attach or detach multiple authorized bases in a bot draft. Show each association from both the bot and knowledge-base pages.
+
+**Try it** — Attach Policies to two bots. Remove it from one and confirm the other still lists it. Restore the attachment for the next demo.
+
+**Verify** — Verify many-to-many constraints, repeat submissions, tenant and role checks and separation between draft and published scope.
+
+### P04-I07 — Implement: Publish and manage revisions
+
+Add draft comparison, publish, revision history, disable and safe removal. Resolve the effective version per new message. Expose minimal configuration status to staff.
+
+**Try it** — Publish a bot, edit its draft and compare both previews. Republish and verify the first version stays unchanged. Disable the bot.
+
+**Verify** — Test immutable revisions, atomic publish, forbidden publish, KB scope and version resolution for successive requests. Repeat with real turns in Phase 07 and public traffic in Phase 08.
 
 ## Phase 05 — Document library and asynchronous ingestion
 
-**Focus:** Implement canonical organization-owned documents, safe parsing, ingestion, shared embeddings and publication.
+**Focus** — Finish a complete TXT path before adding other formats. Show every processing stage in the document library.
 
-**Exit deliverable:** Reusable searchable knowledge with safe failure/retry behavior.
+**Exit deliverable** — Upload once, inspect the result, reuse it across bases, recover from a failure and verify immediate exclusion on deletion.
 
-### P05-I01 — Implement: Object storage and secure upload pipeline
+[Phase 05 tracker](progress-documentation/phase_05/phase_5.md)
 
-Implement S3-compatible storage adapter, file validation, SHA-256 duplicate detection, required KB selection and document records.
+### P05-I01 — Implement: TXT upload and library
 
-### P05-T01 — Test: Object storage and secure upload pipeline
+Choose a knowledge base, validate plan limits and file content, store in S3-compatible storage and persist organization-owned metadata. Use SHA-256 to detect exact duplicates and offer the existing document.
 
-Test upload types/limits, duplicates, path safety, ownership and storage failure rollback.
+**Try it** — Upload a TXT policy, refresh the library and open its pending details. A second upload points to the same document without another copy.
 
-### P05-I02 — Implement: Celery jobs and ingestion attempt lifecycle
+**Verify** — Check required membership, spoofed types, size and count limits, path safety, concurrent duplicates, tenant isolation and storage rollback.
 
-Create Celery integration, durable ingestion jobs/attempts, progress states, retry/idempotency and transactional publication gates.
+### P05-I02 — Implement: Background processing status
 
-### P05-T02 — Test: Celery jobs and ingestion attempt lifecycle
+Add Redis and Celery, durable jobs and attempts, delivery idempotency and HTMX progress. Start existing pending uploads. Show staff queue health and safe failure categories. Mark only completed stages, keeping unfinished content unpublished.
 
-Test worker execution with real Redis/PostgreSQL integration, duplicate delivery and failed attempt recovery.
+**Try it** — Watch a worker validate a pending document. Pause and resume the test worker and see the stored attempt status survive a refresh.
 
-### P05-I03 — Implement: Text extraction across supported formats
+**Verify** — Use a real isolated queue, database, storage and worker. Test duplicate delivery, worker interruption and transaction boundaries. Never report ready after validation alone.
 
-Build format adapters for PDF, DOCX, TXT, MD, CSV, XLSX, HTML; handle scanned-PDF page exceptions and extraction reports.
+### P05-I03 — Implement: TXT extraction and reports
 
-### P05-T03 — Test: Text extraction across supported formats
+Run extraction in the worker. Add an authorized document detail view with escaped extracted text, stage results and a failure report. Retain failed sources.
 
-Test representative fixtures, malicious/invalid files, zero-readable PDFs, partial scanned PDFs and parser failures.
+**Try it** — Open the policy and compare its text with the original. An unreadable fixture shows a useful error and stays unpublished.
 
-### P05-I04 — Implement: Normalization, chunking and canonical embedding
+**Verify** — Test encoding, empty input, malformed content, rendering safety, report persistence and unauthorized reads.
 
-Implement chunk provenance, embedding adapter, model-version keys, batch embedding and pgvector persistence without per-KB duplication.
+### P05-I04 — Implement: Normalization and chunk inspection
 
-### P05-T04 — Test: Normalization, chunking and canonical embedding
+Normalize text, split deterministically and preserve source offsets, ordering and version provenance. Add a paginated chunk viewer to document details.
 
-Test deterministic chunk provenance, vector dimension constraints, retries, model versioning and reuse across KBs.
+**Try it** — Select a chunk and locate its source passage. Reprocess the same test input and compare boundaries.
 
-### P05-I05 — Implement: Publication, detachment and global deletion
+**Verify** — Check deterministic output, Unicode, boundary cases, provenance and absence of duplicated chunks on retry.
 
-Atomically expose ready content; detach KB references; exclude deleted documents immediately and asynchronously clean vectors/files.
+### P05-I05 — Implement: Embeddings and atomic publication
 
-### P05-T05 — Test: Publication, detachment and global deletion
+Embed in batches using a provider adapter. Persist canonical pgvector data per organization, document and model version. Expose complete versions atomically. Show model version, chunk count and readiness. Apply credit rules before chargeable work.
 
-Test all-or-nothing publication, attachment reuse, deletion races, historical evidence retention and cleanup idempotency.
+**Try it** — Process a TXT upload to Ready. Compare document and vector counts and run a scoped retrieval smoke check. An interrupted batch exposes no partial version.
 
-### P05-I06 — Implement: Document management and job progress UI
+**Verify** — Check dimensions, publication races, model changes, retries, credit handling and KB reuse with real pgvector and a fake provider.
 
-Build library, duplicate resolution, attach/detach, ingestion status and failure-report dashboard screens.
+### P05-I06 — Implement: Additional file formats
 
-### P05-T06 — Test: Document management and job progress UI
+Add PDF, DOCX, Markdown, CSV, XLSX and HTML one verified format at a time through the existing pipeline. Report skipped scanned pages and preserve page or sheet provenance.
 
-Test user-visible processing states, retries, tenant authorization and HTMX updates.
+**Try it** — Upload a fixture for each format and open its extraction report. Compare a mixed scanned PDF with one that has no readable pages.
+
+**Verify** — Test malformed and malicious inputs, resource limits, partial PDF warnings, zero-readable failure and atomic publication for each format.
+
+### P05-I07 — Implement: Retry failed ingestion
+
+Expose attempt history, failure reasons and retry on the retained source. Add staff failure and storage summaries without exposing source text.
+
+**Try it** — Induce a provider timeout in the demo, retry from Details and watch a new attempt reach Ready without uploading again.
+
+**Verify** — Test duplicate clicks, concurrent workers, exhausted retries, no duplicate embeddings or charges and tenant-safe failure reports.
+
+### P05-I08 — Implement: Reuse, replace and delete
+
+Attach existing documents to additional bases, detach one reference, replace as a new document and confirm global deletion. Exclude immediately, then clean files and vectors asynchronously. Audit deletion and respect historical evidence retention.
+
+**Try it** — Share a ready document across two bases, detach one and verify the other still works. Delete globally and watch cleanup finish.
+
+**Verify** — Test canonical reuse, replacement isolation, retrieval exclusion, deletion races, cleanup retries and audit records. Repeat with historical snapshots once available.
 
 ## Phase 06 — Retrieval and grounded RAG answers
 
-**Focus:** Implement secure hybrid search, evidence selection and model orchestration with predictable fallback behavior.
+**Focus** — Grow one dashboard playground from search results to an inspectable, single-turn answer.
 
-**Exit deliverable:** A grounded, inspectable answer engine callable internally.
+**Exit deliverable** — An authorized manager can ask a question, see the evidence and diagnose an unsupported answer before installation.
 
-### P06-I01 — Implement: Tenant-safe vector and lexical retrieval
+[Phase 06 tracker](progress-documentation/phase_06/phase_6.md)
 
-Implement pgvector similarity, PostgreSQL full-text search, chatbot/KB filters and typed retrieval results.
+### P06-I01 — Implement: Vector search playground
 
-### P06-T01 — Test: Tenant-safe vector and lexical retrieval
+Open Test chatbot from a bot’s dashboard. Query real pgvector data using an embedding adapter and typed results. Enforce tenant, bot, published KB membership and ready version before ranking.
 
-Test cross-tenant leakage, KB scope, empty results, ranking and query-plan smoke checks.
+**Try it** — Ask about refunds. Open a matching passage and its source version. Detach the base, publish and repeat to see no match.
 
-### P06-I02 — Implement: RRF fusion and contextual query rewrite
+**Verify** — Test forged scope, shared documents, empty results, ordering, dimensions, query plans and deleted content. Restrict diagnostics to authorized managers.
 
-Implement Reciprocal Rank Fusion, original-query-first retrieval and conditional standalone rewrite for ambiguity.
+### P06-I02 — Implement: Lexical search comparison
 
-### P06-T02 — Test: RRF fusion and contextual query rewrite
+Add PostgreSQL full-text retrieval beside vector results with identical filters. Show branch ranks for the same input.
 
-Test rank fusion determinism, rewrite triggering, fallback to original and multilingual fixtures.
+**Try it** — Search for an exact policy code and compare its lexical and semantic matches. Try a missing code.
 
-### P06-I03 — Implement: Evidence sufficiency and response policy
+**Verify** — Verify language fixtures, punctuation, empty input, indexing, query-plan smoke checks and equal isolation in both branches.
 
-Combine retrieval signals with model assessment; implement supported-answer and insufficient-evidence/support-action branches.
+### P06-I03 — Implement: Hybrid ranking
 
-### P06-T03 — Test: Evidence sufficiency and response policy
+Fuse branch results using Reciprocal Rank Fusion for the managed general strategy. Show ranks, deduplication and final selected passages. Keep policy selection server-side.
 
-Test supported/unsupported prompts, prompt injection in documents, evidence thresholds and support fallback.
+**Try it** — Search for a policy found by both branches. Inspect how the two rankings produce one result.
 
-### P06-I04 — Implement: Model gateway, retry and provider fallback
+**Verify** — Check deterministic ties, one empty branch, duplicates, shared KB membership, limits and prevention of policy overrides.
 
-Create provider-neutral model gateway with bounded retry/backoff, compatible fallback, deadlines and measured token usage.
+### P06-I04 — Implement: Managed model gateway
 
-### P06-T04 — Test: Model gateway, retry and provider fallback
+Add a provider-neutral gateway with deadlines, bounded retries, compatible fallback, attempt tracing and measured usage. Provide a restricted staff diagnostic using a fixed test prompt. Use the ledger for all chargeable attempts. Before enabling real calls, obtain explicit pricing approval and implement versioned estimation and measured conversion outside the ledger. Verify that existing settlements retain their original pricing version.
 
-Test timeouts, provider errors, fallback sequence, usage reporting and no duplicate credit settlement.
+**Try it** — Run the controlled prompt in an isolated environment. Simulate a primary timeout, inspect fallback and see a safe failure when both providers fail.
 
-### P06-I05 — Implement: Minimal LangGraph answer pipeline
+**Verify** — Stub providers and verify deadlines, usage reporting, approved pricing boundaries, no duplicate settlement and no customer model or credential controls.
 
-Compose deterministic retrieval→assessment→generation steps and trace hooks without introducing long-term conversation state yet.
+### P06-I05 — Implement: First grounded answer
 
-### P06-T05 — Test: Minimal LangGraph answer pipeline
+Connect retrieval, evidence assessment and generation in a minimal stateless LangGraph flow. Require retrieval signals and model assessment before answering. Show authorized evidence, effective configuration, usage and a safe unsupported branch from the first run.
 
-Test graph branches with fake model/embedding ports, failure paths and provenance integrity.
+**Try it** — In Test chatbot, ask a question answered by the TXT policy. Compare the answer with the passage. Ask an unrelated question and see a limitation instead of an invented answer.
+
+**Verify** — Use fake model and embedding ports. Test supported and empty retrieval, document injection, failures, credit release, provenance and effective published scope.
+
+### P06-I06 — Implement: Evidence sufficiency and support
+
+Refine ambiguous, conflicting and weak evidence handling. Show managers why an answer was withheld and preview configured support links or contact options. Keep internal evidence out of visitor responses.
+
+**Try it** — Compare a clear policy with conflicting passages and verify the latter offers the configured support path when evidence is insufficient.
+
+**Verify** — Test threshold boundaries, model disagreement, unsafe links, prompt injection, fallback behavior and unsupported languages.
+
+### P06-I07 — Implement: Contextual query rewriting
+
+Retrieve the original query first. Conditionally rewrite ambiguous follow-ups using explicitly supplied sample context. Show both queries and the chosen retrieval path. Connect real history in Phase 07.
+
+**Try it** — Try “How long does it take?” with and without a sample refund question. Inspect the rewrite decision and repeat with a standalone query.
+
+**Verify** — Test ambiguity, multilingual fixtures, unchanged standalone queries, rewrite failure fallback, usage and scope preservation.
+
+### P06-I08 — Implement: Answer diagnostics
+
+Expand the preview to show candidates versus selected evidence, branch ranks, snapshots, latency, configuration, model attempts, usage and approved credit charges. Add staff aggregates for provider health and failures. Correlate each run without a second transcript.
+
+**Try it** — Compare an empty search, a rejected answer and a provider failure. Locate the first stage that differs and reconcile measured usage with the ledger.
+
+**Verify** — Verify redaction, authorization, missing stages, retry attribution, trace integrity and reconciliation. Only use approved pricing or labeled synthetic test amounts.
 
 ## Phase 07 — Checkpoint-authoritative conversations and memory
 
-**Focus:** Implement Q058/Q061: LangGraph checkpoints hold complete original messages; summaries and context windows are derived.
+**Focus** — Extend the playground into recoverable multi-turn chat while keeping original messages authoritative.
 
-**Exit deliverable:** Durable, recoverable, tenant-safe multi-turn chat.
+**Exit deliverable** — Resume an interrupted conversation, review its evidence and confirm deletion across history and derived views.
 
-### P07-I01 — Implement: Conversation identity and checkpoint contract spike
+[Phase 07 tracker](progress-documentation/phase_07/phase_7.md)
 
-Bind anonymous tab sessions to chatbot/tenant; verify supported PostgreSQL checkpointer semantics, complete-message persistence and cleanup before production schema commitment.
+### P07-I01 — Implement: PostgreSQL checkpoint contract
 
-### P07-T01 — Test: Conversation identity and checkpoint contract spike
+Before committing to a schema, exercise the actual LangGraph checkpointer with scoped thread identities, full original messages, history reconstruction, serialization and cleanup. Document recovery limits across provider, checkpoint and ledger writes.
 
-Integration-test restart recovery, forged thread IDs, checkpoint history, serialization cost and deletion behavior.
+**Try it** — Run an isolated conversation, restart the process, reconstruct its history and delete it. Record equality, storage growth and rebuild time. Stop if the contract cannot be met.
 
-### P07-I02 — Implement: Original history and model-context builder
+**Verify** — Test forged thread IDs, checkpoint history and deletion, crash boundaries, long threads and projection rebuild performance using real PostgreSQL.
 
-Preserve full original messages in checkpoint state; derive summary + recent N individual messages for model calls without mutating history.
+### P07-I02 — Implement: Persistent playground conversations
 
-### P07-T02 — Test: Original history and model-context builder
+Bind each thread to a workspace and bot. Add new and resume controls, one active operation per thread, idempotent completion, evidence snapshots and checkpoint-linked traces. Start with bounded short conversations until windowing and summaries are verified. Enforce privacy and retention from the first durable write.
 
-Test transcript fidelity, context window counts, system/tool exclusion, token budgets and no duplicated current request.
+**Try it** — Send a question and follow-up, reload and reopen the same thread. Republish the bot between turns and compare the recorded revisions.
 
-### P07-I03 — Implement: Synchronous incremental summary and cursor
+**Verify** — Test original messages, scope, basic serialization, duplicate sends, checkpoint failure and new settings on subsequent turns. At the temporary context limit, stop safely without truncating originals.
 
-Add summary state, cursor, compression and synchronous update before generation with explicit failure semantics.
+### P07-I03 — Implement: Conversation history
 
-### P07-T03 — Test: Synchronous incremental summary and cursor
+Add an authorized paginated conversation list and detail screen derived from checkpoints. Link each answer to its trace and make projections rebuildable.
 
-Test exact-once cursor progression, summary failures, long threads and restart consistency.
+**Try it** — Open a saved conversation, compare its original messages and inspect one answer. Rebuild an isolated projection and reopen the same thread.
 
-### P07-I04 — Implement: Serialized turns and durable operation lifecycle
+**Verify** — Verify fidelity, stable paging, deleted sources, no extra transcript authority, cross-tenant denial and missing projection recovery.
 
-Enforce one active response per thread, operation idempotency, completion persistence and safe recovery after process failures.
+### P07-I04 — Implement: Model context window
 
-### P07-T04 — Test: Serialized turns and durable operation lifecycle
+Derive a budgeted view of the most recent N individual messages. Show a privacy-safe context preview alongside the original transcript. Apply the approved context policy without mutating history.
 
-Test concurrent sends, duplicate requests, checkpoint write failure, replay and transcript projection rebuilding.
+**Try it** — Compare the last messages supplied to the model with the full thread using a controlled long fixture. Locate the current question exactly once.
 
-### P07-I05 — Implement: Conversation dashboard and retention
+**Verify** — Test counts, token budgets, exclusion of system and tool messages from history counts, no duplicate current request and safe handling of overflow.
 
-Derive transcripts from checkpoints, implement pagination/read projections and retention/deletion jobs with tenant-scoped access.
+### P07-I05 — Implement: Incremental summaries
 
-### P07-T05 — Test: Conversation dashboard and retention
+Synchronously merge newly displaced messages before generation, persist the summary and cursor consistently, and enable long conversations once verified. Show summary coverage to authorized reviewers.
 
-Test faithful reconstruction, projection rebuild, 90-day default retention, privacy deletion and access policy.
+**Try it** — Pass the window boundary, inspect the summary and original text, then retry a failed update. The cursor advances only on success.
+
+**Verify** — Check exact-once displacement, failures, compression, restart consistency, original fidelity and accounting for summary calls.
+
+### P07-I06 — Implement: Concurrent turn handling
+
+Extend serialization across processes and tabs. Show pending and completed states, disable duplicate sends and resolve repeated operation IDs from durable state.
+
+**Try it** — Submit twice against the same thread from two test clients. Only one answer appears. An unrelated thread remains usable.
+
+**Verify** — Race workers, duplicate IDs, retries and late completion. Verify one generation, checkpointed response and settlement per operation.
+
+### P07-I07 — Implement: Recovery and retention
+
+Recover interrupted work and reconcile ledger and checkpoint outcomes without assuming atomicity. Expose retention settings and deletion, with a 90-day default within platform limits. Show staff aggregate checkpoint health.
+
+**Try it** — Restart during a turn, reopen it and inspect its outcome. Delete a demo thread and verify history, projections and associated traces disappear.
+
+**Verify** — Test crash points, replay, retention expiry, authorized deletion, stale projections, backup lifecycle and independent tenant access.
 
 ## Phase 08 — Streaming website widget and domain security
 
-**Focus:** Deliver the installable cross-origin iframe widget, browser lifecycle, SSE transport and support actions.
+**Focus** — Use a reusable test website on a separate origin and evolve the visitor experience there.
 
-**Exit deliverable:** A real website can install and use a chatbot safely.
+**Exit deliverable** — Install a published bot, ask a question, refresh and recover the completed answer without a duplicate charge.
 
-### P08-I01 — Implement: Public widget config and allowed origins
+[Phase 08 tracker](progress-documentation/phase_08/phase_8.md)
 
-Expose public-only published config; validate exact/wildcard hosts, test-mode origins and signed/opaque tab session identifiers.
+### P08-I01 — Implement: Domain management
 
-### P08-T01 — Test: Public widget config and allowed origins
+Add authorized exact host and wildcard configuration, explicit test-mode restrictions and a public configuration check. Expose only published public fields. Keep the test site isolated from production.
 
-Test host matching, spoofed IDs, forbidden domains, public-data minimization and tenant isolation.
+**Try it** — Save an allowed host, check a matching origin and compare a lookalike domain. Disable the bot and repeat.
 
-### P08-I02 — Implement: Embeddable loader and isolated iframe
+**Verify** — Test forged bot IDs, exact and wildcard boundaries, local and staging policy, host spoofing, disabled bots and minimal public data.
 
-Create versioned JS snippet, floating/inline modes, cross-origin iframe and validated postMessage contract.
+### P08-I02 — Implement: Loader and test website
 
-### P08-T02 — Test: Embeddable loader and isolated iframe
+Provide a copyable versioned snippet, floating and inline mounts, isolated cross-origin iframe and validated postMessage contract. Keep a dedicated test website in development Compose. Apply basic published styling.
 
-Test iframe isolation, message-origin checks, installation paths, responsive rendering and CSP cases.
+**Try it** — Paste the snippet into the test site, load both layouts and open the iframe. Repeat on a denied origin.
 
-### P08-I03 — Implement: SSE generation and reconnect recovery
+**Verify** — Run browser checks for installation, CSP, parent and child origins, forged messages, responsive layout and script version compatibility.
 
-Stream partial/completed/error events while server work survives disconnect; reconnect reads completed authoritative checkpoint response.
+### P08-I03 — Implement: First visitor message
 
-### P08-T03 — Test: SSE generation and reconnect recovery
+Connect the installed widget to the existing durable conversation path. Bind an opaque or signed tab session and enforce availability, quotas, tenant isolation and layered baseline limits before chargeable traffic.
 
-Test event ordering, disconnect/reconnect, exactly-once persistence, duplicate submits and credit settlement.
+**Try it** — Send a question on the allowed test site and see a completed answer. Find the turn in the dashboard. Try a disabled or offline bot.
 
-### P08-I04 — Implement: Branding, availability and support actions
+**Verify** — Test forged sessions, blocked hosts, distributed baseline limits, offline handling, credit settlement and absence of internal evidence or citations in the visitor UI.
 
-Apply published widget styles, automatic/forced availability, business hours, offline links and optional contact form.
+### P08-I04 — Implement: Streaming responses
 
-### P08-T04 — Test: Branding, availability and support actions
+Send ordered partial, completion and error events through Nginx with SSE. Keep generation independent of the network connection and persist the completed response once.
 
-Test schedule overrides, timezone boundaries, offline enforcement, styling and spam controls.
+**Try it** — Watch an answer appear in increments on the test website. Simulate a provider error and see a recoverable state.
 
-### P08-I05 — Implement: Layered abuse protection and browser E2E
+**Verify** — Verify progressive delivery through the proxy, no buffering, event order, partial failure, server completion on disconnect and exactly-once persistence.
 
-Implement IP/session/chatbot/org rate limits and optional challenges; run browser journeys in Playwright.
+### P08-I05 — Implement: Same-tab continuity
 
-### P08-T05 — Test: Layered abuse protection and browser E2E
+Restore the authorized thread on refresh within the same tab. Isolate new tabs and document duplicate-tab and browser restore behavior under the chosen storage policy.
 
-Test distributed limits, rate-limit errors, mobile/keyboard accessibility, refresh and tab isolation.
+**Try it** — Refresh and continue the thread. Open a separate tab and confirm the old conversation is unavailable.
+
+**Verify** — Test storage restrictions, expired sessions, new and duplicate tabs, closure semantics and attempts to resume another bot’s thread.
+
+### P08-I06 — Implement: Reconnect and replay
+
+Reconnect with the existing operation identifier and retrieve completed output from the authoritative checkpoint. Expose reconnecting and terminal states.
+
+**Try it** — Disconnect mid-answer, wait for completion and reconnect. Compare the restored answer and usage with the dashboard.
+
+**Verify** — Test reconnect before and after completion, duplicate submissions, worker interruption and no repeated generation, persistence or charge.
+
+### P08-I07 — Implement: Published appearance and support
+
+Render the full saved branding and schedules, forced overrides, offline links and optional contact form. Connect support delivery and spam controls. Keep unavailable bots from accepting chat requests.
+
+**Try it** — Publish a new theme and verify the installed widget. Force offline, submit a test contact request and confirm receipt through the configured channel.
+
+**Verify** — Test timezone changes, schedule boundaries, override removal, published version changes, invalid forms, spam and offline enforcement.
+
+### P08-I08 — Implement: Abuse handling and accessibility
+
+Complete IP, session, bot and organization protections, optional challenges, safe rate-limit feedback and staff abuse summaries. Exercise the whole widget by keyboard and on mobile.
+
+**Try it** — Trigger a test limit, observe recovery, then complete a keyboard-only conversation on a narrow viewport.
+
+**Verify** — Use distributed tests and Playwright for limit isolation, challenge failures, focus order, labels, mobile resizing, refresh and tab isolation.
 
 ## Phase 09 — Answer inspection, operations and privacy
 
-**Focus:** Make retrieval evidence, model behavior and tenant activity observable without exposing secrets.
+**Focus** — Extend the evidence and diagnostics already attached to answers. Give operators safe ways to investigate and recover failures.
 
-**Exit deliverable:** An auditable dashboard and operational telemetry.
+**Exit deliverable** — Explain an old answer after its source changes, diagnose a failed job and demonstrate scoped privacy cleanup.
 
-### P09-I01 — Implement: Durable answer evidence and trace schema
+[Phase 09 tracker](progress-documentation/phase_09/phase_9.md)
 
-Record query rewrites, candidate/selected chunks, source snapshots, model versions, costs and execution identifiers.
+### P09-I01 — Implement: Historical answer inspection
 
-### P09-T01 — Test: Durable answer evidence and trace schema
+Extend the existing transcript and answer views with immutable source versions, effective configuration, retrieval paths, candidate versus used chunks and privacy-safe model context. Enforce chatbot-management permission.
 
-Test trace completeness, source deletion snapshots, idempotent trace linkage and sensitive-field redaction.
+**Try it** — Change a policy, remove its old source and ask again. Compare both answers with their original evidence until retention or privacy deletion applies.
 
-### P09-I02 — Implement: Inspection dashboard and authorization
+**Verify** — Test frozen evidence, expired traces, historical configuration, exact checkpoint correlation, redaction, safe rendering and foreign trace IDs.
 
-Build transcript/trace views, effective context inspection and chatbot-management permission enforcement.
+### P09-I02 — Implement: Failure investigation
 
-### P09-T02 — Test: Inspection dashboard and authorization
+Propagate correlation IDs across FastAPI, Celery, LangGraph, providers and accounting. Add a restricted staff failure view with stage, safe reason, retry state and recovery outcome.
 
-Test RBAC, cross-tenant trace access, safe rendering and historical configuration resolution.
+**Try it** — Induce an ingestion failure in the demo and follow one operation through a retry. Match its final status to the owner’s report.
 
-### P09-I03 — Implement: Observability and data lifecycle jobs
+**Verify** — Verify correlation across workers, failure alerts, retry lineage, access denial and absence of prompts, secrets or raw customer content in operational logs.
 
-Add structured logs, correlation IDs, Celery monitoring, retention cleanup and recovery metrics.
+### P09-I03 — Implement: Service health and recovery
 
-### P09-T03 — Test: Observability and data lifecycle jobs
+Unify staff summaries for queues, storage, model providers, credits, checkpoints and widget limits. Show stale indicators, recovery metrics and actionable alerts.
 
-Test correlation propagation, retention cleanup, failure alerts and privacy deletion across projections.
+**Try it** — Stop an isolated worker and observe backlog growth. Restart it and see the alert clear after processing resumes.
+
+**Verify** — Test delayed telemetry, interrupted consumers, duplicate jobs, reconciliation and restricted staff visibility.
+
+### P09-I04 — Implement: Privacy and lifecycle controls
+
+Coordinate authorized cleanup across checkpoints, evidence, read projections, files, vectors and backups. Show pending, failed and completed outcomes. Document exceptions for records subject to separate retention rules.
+
+**Try it** — Trigger a scoped demo deletion and inspect the cleanup status. Verify that a second organization remains intact and an expired item cannot be restored into active views.
+
+**Verify** — Test retention settings, interrupted cleanup, replay, backup restoration safeguards and least-privilege audit records.
+
+### P09-I05 — Implement: Retrieval regression review
+
+Create a repeatable evaluation using fictional multilingual queries, expected passages, unsupported questions and isolation cases. Compare ranking, grounding, fallback and latency with a stored test baseline.
+
+**Try it** — Run the evaluation on two strategy versions. Open a changed case and identify which evidence or decision changed.
+
+**Verify** — Test reproducibility with provider fakes, missing evidence, regression reporting and exclusion of customer data. Keep release thresholds explicit and subject to approval.
 
 ## Phase 10 — Internationalization and customer-ready dashboard
 
-**Focus:** Complete localized management journeys and the full chatbot customization experience.
+**Focus** — Finish translations and refine existing journeys across pages, languages and viewports.
 
-**Exit deliverable:** A coherent multilingual product interface.
+**Exit deliverable** — Run a complete owner and visitor journey in supported locales, including right-to-left rendering, and reconcile reported usage.
 
-### P10-I01 — Implement: Localization infrastructure and RTL
+[Phase 10 tracker](progress-documentation/phase_10/phase_10.md)
 
-Introduce translation catalogs, locale negotiation, localized validation, timezone presentation and RTL templates.
+### P10-I01 — Implement: Locale selection and coverage
 
-### P10-T01 — Test: Localization infrastructure and RTL
+Complete translation catalogs for approved languages, user locale negotiation, fallback, localized validation and timezone presentation across the dashboard and widget.
 
-Test locale fallback, translation coverage, RTL markup and missing translations.
+**Try it** — Change language, submit an invalid form and reload. Verify navigation, validation and times in the selected locale.
 
-### P10-I02 — Implement: End-to-end management workflows
+**Verify** — Check missing keys, fallback, persisted preferences, HTMX fragments and date and number formatting. Keep the initial language list open pending approval.
 
-Integrate and refine the existing dashboard overview, chatbot, knowledge, conversation, usage, organization and support workflows across pages and locales.
+### P10-I02 — Implement: RTL and responsive workflows
 
-### P10-T02 — Test: End-to-end management workflows
+Complete RTL layouts, directional icons and mixed-script rendering for the dashboard, playground and embedded widget. Preserve keyboard and screen-reader access.
 
-Test cross-page user journeys, empty states, permissions, HTMX behavior and accessibility.
+**Try it** — Use an RTL test locale on a phone-sized viewport. Open navigation, edit a bot and send a mixed-language message.
 
-### P10-I03 — Implement: Usage and credit reporting
+**Verify** — Check visual overflow, focus order, direction attributes, long strings, accessible labels and mobile layouts.
 
-Expose credit grants, reservations, consumption, model cost and limits by organization/chatbot.
+### P10-I03 — Implement: Onboarding and cross-page navigation
 
-### P10-T03 — Test: Usage and credit reporting
+Integrate the existing overview, team permissions, chatbot customization, knowledge, conversations, support and installation workflows. Guide owners through the next unfinished action and preserve progress.
 
-Test reconciliation against ledger, concurrent activity and authorization.
+**Try it** — Start with a provisioned empty workspace. Create a bot, upload, preview, publish, install and inspect a conversation without direct URLs.
+
+**Verify** — Run cross-page browser journeys with loading, empty, denied, retry and interrupted onboarding states. Repeat with a restricted member and each approved locale.
+
+### P10-I04 — Implement: Usage reporting and reconciliation
+
+Extend the Usage page from Phase 03 with authorized organization and chatbot breakdowns, limits, periods and approved cost reporting. Separate internal model costs from customer credit amounts.
+
+**Try it** — Select a period and chatbot. Reconcile grants, reservations, releases and consumption with the organization total, including usage without a chatbot.
+
+**Verify** — Verify concurrent activity, ledger reconciliation, visibility rules, timezone boundaries, adjustment history and unrelated organization denial.
 
 ## Phase 11 — Payments and subscription lifecycle
 
-**Focus:** Integrate a verified international payment provider only after onboarding/legal feasibility is resolved.
+**Focus** — Exercise the full payment journey in a provider sandbox before taking live payments.
 
-**Exit deliverable:** Paid subscriptions with reliable entitlements and webhooks.
+**Exit deliverable** — A verified sandbox event changes the correct subscription exactly once and a failed renewal has a visible recovery path.
 
-### P11-I01 — Implement: Payment-provider selection and adapter
+[Phase 11 tracker](progress-documentation/phase_11/phase_11.md)
 
-Validate merchant eligibility, payouts, tax responsibilities and provider contracts; implement provider adapter and checkout.
+### P11-I01 — Implement: Provider and sandbox checkout
 
-### P11-T01 — Test: Payment-provider selection and adapter
+Confirm merchant eligibility, payouts, currency and tax obligations before choosing a provider. Add a provider adapter and owner checkout from Billing with pending, canceled and error states. Keep manual provisioning for development.
 
-Test adapter contracts, checkout authorization, currency validation and provider failures.
+**Try it** — Choose a test plan, enter sandbox checkout and return. A browser success redirect alone cannot grant entitlements.
 
-### P11-I02 — Implement: Webhook-driven subscription transitions
+**Verify** — Mock external boundaries and test owner authorization, price and currency integrity, cancellation, provider outages and forged return URLs.
 
-Verify webhook signatures, deduplicate events, reconcile out-of-order updates and update entitlement effective dates.
+### P11-I02 — Implement: Verified subscription changes
 
-### P11-T02 — Test: Webhook-driven subscription transitions
+Verify webhook signatures, deduplicate and reconcile out-of-order events. Update effective entitlements and show subscription status in Billing and staff reconciliation. Apply only approved grace and cancellation policies.
 
-Test replay, duplicates, out-of-order delivery, grace/cancellation and failed renewals.
+**Try it** — Replay a signed sandbox event twice. See one entitlement change in Billing and one corresponding grant. Simulate a failed renewal.
 
-### P11-I03 — Implement: Billing portal and paid-launch gates
+**Verify** — Test invalid signatures, replay, late events, cross-organization mapping, effective dates, failed renewals, grace and cancellation with controlled policy fixtures.
 
-Build invoices/subscription UI, downgrade checks, support/refund flows and operational reconciliation.
+### P11-I03 — Implement: Billing portal and paid-launch gate
 
-### P11-T03 — Test: Billing portal and paid-launch gates
+Expose invoices, subscription changes, downgrade checks and support or refund flows. Give authorized staff reconciliation tools. Block live onboarding until provider, legal and webhook gates pass.
 
-Test checkout-to-entitlement E2E, payment failure recovery, downgrade rejection and accounting consistency.
+**Try it** — Open an invoice, try a downgrade over the limit and recover a failed renewal. Reconcile the sandbox account across provider, plan and ledger.
+
+**Verify** — Exercise checkout through verified activation, refund handling, downgrade rejection and accounting consistency. Confirm paid onboarding stays disabled when any gate fails.
 
 ## Phase 12 — Production Compose, operations and release
 
-**Focus:** Promote the same container architecture to a secure, observable, recoverable production deployment. Docker Compose remains the deployment mechanism; Nginx is the mandatory public ingress.
+**Focus** — Rehearse deployment, recovery and measurable release gates through Nginx on isolated infrastructure.
 
-**Exit deliverable:** A repeatably deployed production candidate with HTTPS, isolated internal services, tested rollback and backups, and measurable security/performance gates.
+**Exit deliverable** — A production candidate with verified HTTPS, rollback, recovery, security and performance evidence.
+
+[Phase 12 tracker](progress-documentation/phase_12/phase_12.md)
 
 ### P12-I01 — Implement: Production Compose topology and immutable images
 
 Create `compose.prod.yaml` extending the shared `compose.yaml`. Build/pin production-ready images, disable reload/bind mounts, configure Nginx as sole public service, internal Docker networks, PostgreSQL persistent storage, Redis, Celery worker/Beat as required, resource limits, health checks and restart policies. Define explicit Alembic migration execution and deploy/rollback procedure; avoid treating `depends_on` as application readiness or Compose as automatic multi-host HA.
 
-### P12-T01 — Test: Production Compose contracts and deploy lifecycle
+**Try it** — Deploy an isolated release, apply migrations before API startup, recreate containers and roll back the image. Verify health and persisted data after each transition.
 
-Use pytest to validate rendered production Compose configuration, published ports, environment requirements, health endpoints through Nginx, startup sequencing, migration idempotency, deploy/rollback smoke paths and data persistence across ordinary container recreation. Run on isolated disposable infrastructure.
+**Verify** — Use pytest to validate rendered production Compose configuration, published ports, environment requirements, health endpoints through Nginx, startup sequencing, migration idempotency, deploy/rollback smoke paths and data persistence across ordinary container recreation. Run on isolated disposable infrastructure.
 
 ### P12-I02 — Implement: Nginx HTTPS, SSE and proxy hardening
 
 Configure valid TLS certificates, HTTPS redirect, security headers, trusted forwarded IP/protocol, host restrictions, upload body limits, static assets and SSE routes with buffering disabled and appropriate read/send timeouts. Explain proxy header spoofing, real client IP, cookie security and origin checks; Nginx rate limiting complements, but does not replace, application-layer per-tenant/session limits.
 
-### P12-T02 — Test: TLS, routing and streaming under the production proxy
+**Try it** — Visit the staging widget over HTTPS, confirm the HTTP redirect and watch incremental SSE through Nginx. A disallowed host fails.
 
-Run pytest HTTP/TLS checks through Nginx for redirect, headers, allowed hosts, client-IP trust, oversized upload rejection, static assets and incremental SSE delivery including disconnect/reconnect. Verify internal ports are not externally reachable in the test deployment.
+**Verify** — Run pytest HTTP/TLS checks through Nginx for redirect, headers, allowed hosts, client-IP trust, oversized upload rejection, static assets and incremental SSE delivery including disconnect/reconnect. Verify internal ports are not externally reachable in the test deployment.
 
 ### P12-I03 — Implement: Backups, recovery, secrets and observability
 
 Configure secret injection, log retention, structured service logs, database/object-storage backups, restore runbooks, container/image update strategy, monitoring and alerting. Define RPO/RTO and explicitly test that backup/restore includes checkpoint-authoritative conversations, credit ledger, embeddings and uploaded files. Keep backup credentials separate from application credentials.
 
-### P12-T03 — Test: Disaster recovery and operations
+**Try it** — Restore an isolated backup, reopen a conversation and reconcile credits and source records. Record measured recovery time and data loss against targets.
 
-Use pytest integration checks and documented restore drills to verify backup integrity, restored conversation history, credits, document references, retention cleanup and service readiness. Simulate worker/process interruption and confirm idempotent recovery; check no secrets leak into logs or artifacts.
+**Verify** — Use pytest integration checks and documented restore drills to verify backup integrity, restored conversation history, credits, document references, retention cleanup and service readiness. Simulate worker/process interruption and confirm idempotent recovery; check no secrets leak into logs or artifacts.
 
 ### P12-I04 — Implement: Load, resilience, security and cost budgets
 
 Benchmark concurrent widget sessions, Nginx streaming connections, PostgreSQL/pgvector filtering, checkpoint growth, Celery worker throughput, and credit-reservation contention. Review CSRF/CSP, cross-tenant access, prompt injection, upload safety and data deletion. Establish measurable performance and budget thresholds before public launch.
 
-### P12-T04 — Test: Performance and adversarial boundaries
+**Try it** — Run the agreed load and interruption scenario. Compare latency, errors, resource use and cost with approved limits and call out every failed gate.
 
-Run pytest security/integration suites plus dedicated load tooling for realistic concurrency. Verify tenant isolation, rate limits, credit accounting, graceful failure, bounded resource use and no streaming proxy buffering. Record latency/cost and recovery evidence.
+**Verify** — Run pytest security/integration suites plus dedicated load tooling for realistic concurrency. Verify tenant isolation, rate limits, credit accounting, graceful failure, bounded resource use and no streaming proxy buffering. Record latency/cost and recovery evidence.
 
 ### P12-I05 — Implement: Release readiness and operational handoff
 
 Complete production runbooks, health/alert dashboard, environment checklist, migration and rollback playbook, incident response, privacy review, paid-launch payment gate and acceptance checklist. Validate all core journeys through Nginx and document known operational limitations of single-host Compose.
 
-### P12-T05 — Test: Full release regression and recovery rehearsal
+**Try it** — Rehearse release and rollback from the runbook. Record a go or no-go decision with evidence for each gate and an owner for each blocker.
 
-Run all pytest suites, Playwright browser tests, retrieval-quality evaluations, staging deployment smoke tests, TLS/SSE verification and full backup/restore rehearsal. Confirm no paid customer onboarding until live payment integration and webhook verification are complete.
+**Verify** — Run all pytest suites, Playwright browser tests, retrieval-quality evaluations, staging deployment smoke tests, TLS/SSE verification and full backup/restore rehearsal. Confirm no paid customer onboarding until live payment integration and webhook verification are complete.
 
 ## Required testing architecture
 
@@ -569,25 +762,25 @@ Run all pytest suites, Playwright browser tests, retrieval-quality evaluations, 
 
 ## Docker Compose execution contract
 
-- **Standard development:** `docker compose -f compose.yaml -f compose.dev.yaml up --build -d`; access the application through Nginx.
+- **Standard development:** First migrate with `docker compose -f compose.yaml -f compose.dev.yaml run --rm --build api python -m alembic upgrade head`. Then start with `docker compose -f compose.yaml -f compose.dev.yaml up --build -d --wait`. Startup seeds shared roles before readiness. Access the application through Nginx.
 - **Tests:** Run `docker compose -f compose.yaml -f compose.dev.yaml exec api python -m pytest -v` against isolated databases on `test-db`. Run suites serially. Use isolated Redis resources when required. Never use development or production data.
 - **Migrations:** Run Alembic in the application container using a one-off command and explicit environment; production migrations are a controlled deployment step.
 - **Production:** `docker compose -f compose.yaml -f compose.prod.yaml ...` with Nginx as sole public HTTP ingress; no source bind mounts or development reload.
 - **Network:** Database, Redis, Celery and FastAPI ports stay internal in production. Nginx handles HTTP routing, static assets, TLS and SSE proxy settings.
 - **Progressive services:** Nginx/API/PostgreSQL start in Phase 01; Redis/Celery join when ingestion starts; Celery Beat joins when periodic scheduling is implemented.
-- **Testing discipline:** Each implementation task is immediately followed by pytest verification of the implemented behavior, including container/network contracts where relevant. Supplementary `docker compose config`, `nginx -t`, and deployment shell checks do not replace pytest.
+- **Testing discipline:** Each implementation batch includes pytest coverage of its behavior, including container/network contracts where relevant. Supplementary `docker compose config`, `nginx -t`, and deployment shell checks do not replace pytest.
 
 ## Step execution
 
-Prepare a checkpoint with acceptance criteria and an original Git tree. Implement, simplify and test each batch. Demonstrate success and failure, review the actual diff and obtain confirmation. Verify the complete checkpoint independently. Close paired pytest requirements and demonstrate the phase outcome before advancing. Record verified progress only when authorized.
+Prepare a checkpoint with acceptance criteria and an original Git tree. Implement, simplify and test each batch. Demonstrate success and failure, review the actual diff and obtain confirmation. Verify the complete checkpoint independently. Verify the step’s test coverage and demonstrate the phase outcome before advancing. Record verified progress only when authorized.
 
 ## Critical dependencies and design checkpoints
 
 - **Before Phase 01:** Ensure Docker Engine with Docker Compose plugin is available. Host Python, PostgreSQL, Redis and Nginx are not prerequisites.
 - **Phase 03:** Q059 separates credit accounting from pricing. Build and test accounting with supplied credit amounts. Pricing policy remains OPEN. Obtain explicit approval before using any conversion rule for estimates or actual charges. Keep approved rules configurable and versioned.
-- **Before Phase 05:** Introduce Redis/Celery through Compose and select object storage and an embedding model, confirm dimensions/multilingual suitability and ingestion resource limits.
+- **Phase 05:** Select object storage and ingestion limits before upload. Add Redis/Celery in P05-I02. Confirm embedding dimensions and multilingual suitability before P05-I05.
 - **Before Phase 06:** Select managed primary/fallback LLM providers and validate compatible response/usage contracts.
-- **Before Phase 07:** Run the LangGraph checkpoint contract spike first. Do not assume checkpoint replay, history storage, or transactions satisfy Q058/Q061 without verification; revise implementation design if tests reveal incompatibility.
+- **At P07-I01, before durable implementation:** Run the LangGraph checkpoint contract spike first. Do not assume checkpoint replay, history storage, or transactions satisfy Q058/Q061 without verification; revise implementation design if tests reveal incompatibility.
 - **Before Phase 08:** Define host origin validation, iframe messaging, CSP, tab session restoration and reconnect contracts in executable tests.
 - **Before Phase 11:** Confirm merchant eligibility, tax/legal obligations and payment provider; keep manual provisioning available for test environments.
 - **Before Phase 12:** Prepare production Compose overrides, Nginx TLS certificates, deployment secrets and backup storage; establish measurable latency, error, RAG-quality, cost, backup and recovery release gates.
@@ -603,8 +796,11 @@ Prepare a checkpoint with acceptance criteria and an original Git tree. Implemen
 - **Widget streaming follows conversation durability** so reconnect behavior is built on real persisted operation state, not temporary in-memory workarounds.
 - **Payment provider integration is late, not billing logic** in accordance with Q060.
 
-## Definition of done for every implementation/test pair
+## Definition of done for every step
 
+- Record a short manual check with actor, starting page or command, input, action, observable result and failure case. Include persistence and denial evidence where relevant.
+- User-facing work is reachable from normal navigation. Verify the rendered workflow in a browser and cover relevant loading, empty, validation, permission and error states.
+- Update relevant documentation and assess the navigation index. Record remaining limitations without claiming an unverified outcome.
 - The new behavior has a documented input/output/error contract and runs through the established Docker Compose environment.
 - Tests demonstrate normal behavior, the main failure path, and tenant/security boundaries where applicable.
 - All relevant existing tests remain green; no unrelated regression is accepted.
@@ -620,3 +816,5 @@ Prepare a checkpoint with acceptance criteria and an original Git tree. Implemen
 | 2026-11-11 | 1.2 | Added P01-I07 and P01-T07 before Docker setup to adopt TECH-014. The curriculum now has 108 lessons. |
 | 2026-11-22 | 1.3 | Align feature test ownership and lesson paths with responsibility subpackages under each feature's tests directory; preserve the standard container pytest trigger. |
 | 2026-12-03 | 1.4 | Specify Authlib for P02-I03 and exercise its callback path against a stubbed Google provider in P02-T03. |
+| 2026-12-29 | 1.5 | Replanned Phases 03–12 around demonstrations and paired tests. IDs in these phases now follow this revision. Phases 01 and 02 retain their original IDs. The roadmap expanded to 74 steps. |
+| 2026-12-29 | 1.6 | Integrated mandatory tests into each future step and consolidated progress tracking to one row per step. |

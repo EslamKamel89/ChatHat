@@ -21,7 +21,7 @@ Inspect the actual repository tree and relevant source files. Do not assume file
 
 ## Development order
 
-Treat each implementation ID and matching pytest ID as a single step. Integrate tests into every batch. Close all paired test obligations before proceeding. Preserve approved scope and earlier work. Explain real decisions, outcomes and failure paths using verified files and lines. Report missing evidence explicitly.
+From Phase 03, use one implementation ID per step. Write and run tests in every batch. Verify the step’s demonstration and all required checks before proceeding. Preserve approved scope and earlier work. Explain real decisions, outcomes and failure paths using verified files and lines. Report missing evidence explicitly.
 
 **Finish each user-facing feature end to end.** After implementing the backend, build and connect its UI in the same step. Keep the step open until the intended user can reach the feature, complete the workflow and see the result. Verify the UI and backend together before marking the feature complete or starting another feature. See [feature completion](docs/development-workflow.md#feature-completion).
 
@@ -64,7 +64,7 @@ Treat each implementation ID and matching pytest ID as a single step. Integrate 
 
 After a task is **verified**, propose an update to its row in `docs/progress-documentation/phase_01/phase_1.md` (or the relevant phase tracker): status, completion date, test evidence/commit and concise notes. **Do not edit the tracker automatically unless authorized.** Do not mark implementation complete merely because code was shown, and do not mark testing complete without verified results.
 
-Every authorized phase progress update includes updating [overall progress](docs/progress-documentation/progress.md) in the same batch. Synchronize the phase row, evidence links, next step and update date. Recalculate phase and project totals and percentages from the plan and phase trackers, including after skips or reopenings. Count each completed task individually. Count a step only when both implementation and pytest tasks are complete. Keep skipped tasks in the denominator and report them separately. Verify both trackers agree before review.
+Every authorized phase progress update includes updating [overall progress](docs/progress-documentation/progress.md) in the same batch. Synchronize the phase row, evidence links, next step and update date. Recalculate phase and project totals and percentages from the plan and phase trackers, including after skips or reopenings. Count each verified step once, including its tests. Keep skipped steps in the denominator and report them separately. Preserve the historical Phase 01 and 02 task records and count a historical step only when both original rows are complete. Verify both trackers agree before review.
 
 Use the tracker for task status and the corresponding phase notes for implementation decisions, deviations, and detailed verification evidence. When authorized to update progress documentation, link to the relevant notes entry from the tracker's evidence column.
 

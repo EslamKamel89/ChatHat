@@ -2,7 +2,7 @@
 
 **ChatHat** is a multi-tenant SaaS platform for creating AI-powered website chatbots. Organizations can configure and publish chatbots, connect reusable knowledge bases, upload documents, and embed a chatbot on their websites. ChatHat is designed to answer visitors using the organization's own content, offer support actions when information is insufficient, and provide administrators with conversation and answer-inspection tools.
 
-> **Project status:** Phase 02 is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. Phase 03 begins with plans and manual provisioning.
+> **Project status:** Phase 02 is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. Phase 03 starts with [staff sign-in and access control](docs/chathat-implementation-plan.md#p03-i01--implement-platform-operator-access), followed by the user directory, audit events, plans and credits.
 
 ## Planned technology stack
 
@@ -23,14 +23,17 @@
 | --- | --- |
 | [Repository navigation index](CODEBASE_MAP.json) | File responsibilities and declared symbols. Search relevant entries, then inspect source; maintenance rules are in `AGENTS.md`. |
 | [Product specification](docs/chathat-spec.md) | Product requirements, architecture constraints, confirmed decisions, and acceptance criteria. **Primary reference for what ChatHat must do.** |
-| [Implementation plan](docs/chathat-implementation-plan.md) | Phases, implementation steps and paired pytest requirements. |
+| [Implementation plan](docs/chathat-implementation-plan.md) | Phases, implementation steps with built-in verification. |
 | [Development commands](commands.md) | Bash helpers for Docker Compose, pytest and Alembic. |
 | [Development workflow](docs/development-workflow.md) | Checkpoint assignments, nine skills, batch approval and independent review. |
 | [Overall progress](docs/progress-documentation/progress.md) | All phases, completed steps, task counts and next step. Update alongside every authorized phase progress change. |
 | [Phase 01 progress tracker](docs/progress-documentation/phase_01/phase_1.md) | Task status, completion dates, evidence, notes, and phase exit criteria. |
 | [Phase 02 progress tracker](docs/progress-documentation/phase_02/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
+| [Phase 03 progress tracker](docs/progress-documentation/phase_03/phase_3.md) | Next seven steps, with links to each step and its checks. |
 
 ## Development approach
+
+For Phases 03–12, open the [phase map](docs/chathat-implementation-plan.md#phase-map) and follow the **Try it** paragraph in each step. The [overall tracker](docs/progress-documentation/progress.md) links to every phase. Examples describe planned behavior until the corresponding step is verified.
 
 Codex implements and tests one batch at a time. The developer reviews the changes before staging. Follow the [development workflow](docs/development-workflow.md) for assignments, corrections and approval. Development and testing use Docker Compose with Nginx as the HTTP entry point.
 
