@@ -13,7 +13,7 @@
     hx-ext="json-enc"
     hx-headers='{"X-ChatHat-Request":"1"}'
     hx-swap="none"
-    hx-disabled-elt="find button"
+    hx-disabled-elt="find button[type=submit]"
   >
     <label class="grid gap-2 text-sm font-medium"
       >Organization name
@@ -21,12 +21,27 @@
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="text"
         name="organization_name"
+        pattern=".*\S.*"
         autocomplete="organization"
         placeholder="Your organization"
         maxlength="200"
         required
       />
     </label>
+    {% if google_enabled %}
+      <button
+        type="button"
+        class="btn btn-outline h-12 rounded-xl"
+        hx-post="/auth/google/register"
+        hx-ext="ignore:json-enc"
+        hx-params="organization_name"
+        hx-disabled-elt="this"
+        hx-swap="none"
+      >
+        Sign up with Google
+      </button>
+      <div class="divider my-0 text-sm text-base-content/60">or use email</div>
+    {% endif %}
     <label class="grid gap-2 text-sm font-medium"
       >Email address
       <input

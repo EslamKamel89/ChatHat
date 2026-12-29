@@ -69,10 +69,10 @@
     "summary": "Selects the frontend Jinja formatter plugin and jinja-template parser for feature HTML templates."
   },
   "AGENTS.md": {
-    "summary": "Repository instructions for development, formatting, frontend conventions, developer review, safe verification and index maintenance."
+    "summary": "Repository instructions for end-to-end feature completion, formatting, frontend conventions, developer review, safe verification and index maintenance."
   },
   "README.md": {
-    "summary": "Project overview, documentation links, setup, HTMX and Alpine conventions, and verification commands."
+    "summary": "Project setup, dashboard navigation, Google account flows, role management, frontend conventions and verification commands."
   },
   "commands.md": {
     "summary": "Bash helpers and examples for development Compose services, Black and Jinja formatting, pytest and Alembic."
@@ -94,6 +94,9 @@
   },
   "nginx/static/favicon.svg": {
     "summary": "Browser tab icon using the ChatHat hat and speech bubble mark."
+  },
+  "nginx/static/theme.js": {
+    "summary": "Applies the saved theme before first paint, defaults to dark and synchronizes browser tabs."
   },
   "nginx/static/site.css": {
     "summary": "Public stylesheet declaring support for light and dark color schemes."
@@ -1460,7 +1463,7 @@
     ]
   },
   "src/chathat/organizations/dependencies/rbac.py": {
-    "summary": "Protects organization routes using owner, CSRF and current role-grant checks.",
+    "summary": "Resolves the signed-in user’s role and organization and enforces owner, CSRF and role permissions.",
     "namespace": "chathat.organizations.dependencies.rbac",
     "functions": [
       {
@@ -1495,15 +1498,14 @@
       },
       {
         "name": "has_permission",
-        "async": true,
         "parameters": [
           {
             "name": "identity",
             "type": "Identity"
           },
           {
-            "name": "session",
-            "type": "AsyncSession"
+            "name": "role",
+            "type": "Role | None"
           },
           {
             "name": "permission",
@@ -1520,7 +1522,37 @@
             "type": "Permission"
           }
         ],
-        "returns": "Callable[[Identity, SessionDependency], Awaitable[Identity]]"
+        "returns": "Callable[[Identity, Role | None], Awaitable[Identity]]"
+      },
+      {
+        "name": "current_role",
+        "async": true,
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "Role | None"
+      },
+      {
+        "name": "current_organization",
+        "async": true,
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "OrganizationReader"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "OrganizationView"
       }
     ]
   },
@@ -1613,12 +1645,8 @@
         ],
         "parameters": [
           {
-            "name": "identity",
-            "type": "OrganizationReader"
-          },
-          {
-            "name": "session",
-            "type": "SessionDependency"
+            "name": "organization",
+            "type": "CurrentOrganization"
           },
           {
             "name": "response",
@@ -1760,7 +1788,7 @@
     "namespace": "chathat.organizations.tests.routes"
   },
   "src/chathat/organizations/tests/routes/test_dashboard.py": {
-    "summary": "Tests dashboard access, invitation lifecycle, page scripts, nonce policies, CSRF and HTMX redirects with isolated PostgreSQL.",
+    "summary": "Tests dashboard and member settings access, invitation lifecycle, page scripts, nonce policies, CSRF and HTMX redirects with isolated PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_dashboard",
     "functions": [
       {
@@ -1972,6 +2000,16 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "test_theme_and_workspace_layout",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
       }
     ],
     "classes": [
@@ -2024,9 +2062,19 @@
     ]
   },
   "src/chathat/organizations/tests/routes/test_rbac.py": {
-    "summary": "Exercises the permission matrix, live revocation and tenant isolation against disposable PostgreSQL.",
+    "summary": "Tests role management, profile and directory permissions, live revocation and tenant isolation against disposable PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_rbac",
     "functions": [
+      {
+        "name": "test_owner_role_management_page",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      },
       {
         "name": "scenario",
         "decorators": [
@@ -2080,6 +2128,36 @@
       },
       {
         "name": "test_foreign_and_forged_scope_are_rejected",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_organization_profile_uses_only_the_signed_in_tenant",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_profile_access_changes_without_signing_in_again",
+        "parameters": [
+          {
+            "name": "scenario",
+            "type": "Scenario"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_shared_profile_role_is_read_only_and_scoped_to_each_workspace",
         "parameters": [
           {
             "name": "scenario",
@@ -3056,7 +3134,7 @@
     ]
   },
   "src/chathat/auth/dependencies/identity.py": {
-    "summary": "Verifies active sessions for public navigation and resolves authenticated dashboard identities.",
+    "summary": "Resolves active dashboard identities and Google connection status from the session user.",
     "namespace": "chathat.auth.dependencies.identity",
     "functions": [
       {
@@ -3105,7 +3183,8 @@
             "name": "session",
             "type": "SessionDependency"
           }
-        ]
+        ],
+        "returns": "Identity"
       }
     ],
     "classes": [
@@ -3130,6 +3209,10 @@
           },
           {
             "name": "is_owner",
+            "type": "bool"
+          },
+          {
+            "name": "google_linked",
             "type": "bool"
           },
           {
@@ -3207,7 +3290,7 @@
     ]
   },
   "src/chathat/auth/routes/oauth.py": {
-    "summary": "Installs Google sign-in and linking routes with Authlib, expiring one-time flow state, and ChatHat sessions.",
+    "summary": "Installs Google registration, sign-in and session-bound linking with one-time flow validation, HTMX and browser redirects.",
     "namespace": "chathat.auth.routes.oauth",
     "functions": [
       {
@@ -3223,11 +3306,66 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "clean_organization_name",
+        "parameters": [
+          {
+            "name": "name",
+            "type": "str"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "htmx_redirect",
+        "parameters": [
+          {
+            "name": "redirect",
+            "type": "RedirectResponse"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "browser_error",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "exc",
+            "type": "HTTPException"
+          },
+          {
+            "name": "linking",
+            "type": "bool",
+            "kind": "keyword_only",
+            "default": "False"
+          }
+        ],
+        "returns": "RedirectResponse"
+      },
+      {
+        "name": "consume_flow",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          }
+        ],
+        "returns": "tuple[str | None, str | None]"
       }
     ]
   },
   "src/chathat/auth/services/google_accounts.py": {
-    "summary": "Resolves Google subjects to local accounts and links verified Google identities within database transactions.",
+    "summary": "Resolves linked Google subjects, provisions owners only with a workspace name and links verified identities.",
     "namespace": "chathat.auth.services.google_accounts",
     "functions": [
       {
@@ -3250,7 +3388,7 @@
           },
           {
             "name": "organization_name",
-            "type": "str",
+            "type": "str | None",
             "kind": "keyword_only"
           }
         ],
@@ -3356,7 +3494,7 @@
     ]
   },
   "src/chathat/auth/tests/routes/test_oauth.py": {
-    "summary": "Exercises real Authlib callbacks and Google account linking with a stubbed provider and disposable PostgreSQL databases.",
+    "summary": "Exercises Google sign-in and account settings, CSRF, link conflicts, session changes and replay with a stubbed provider and disposable PostgreSQL.",
     "namespace": "chathat.auth.tests.routes.test_oauth",
     "classes": [
       {
@@ -3476,7 +3614,7 @@
           },
           {
             "name": "name",
-            "type": "str",
+            "type": "str | None",
             "default": "'North Studio'"
           }
         ],
@@ -3606,6 +3744,169 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "test_google_pages_register_then_return",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_google_browser_errors_do_not_create_accounts",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_google_controls_hidden_without_configuration",
+        "returns": "None"
+      },
+      {
+        "name": "test_google_outage_leaves_password_sign_in_available",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_settings_link_and_return_to_same_account",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_settings_link_failures_preserve_account",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          },
+          {
+            "name": "failure",
+            "type": "str"
+          },
+          {
+            "name": "message",
+            "type": "str"
+          },
+          {
+            "name": "expected_exchanges",
+            "type": "int"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
+      },
+      {
+        "name": "test_google_subject_cannot_move_between_workspaces",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_member_google_link_and_sign_in_preserve_workspace_access",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_link_exchange_outage_consumes_state_and_allows_retry",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "google",
+            "type": "GoogleStub"
+          },
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          }
+        ],
+        "returns": "None"
       }
     ]
   },
@@ -3619,16 +3920,28 @@
     "summary": "Locks browser libraries, stylesheet tools and Jinja formatter dependencies."
   },
   "frontend/dashboard.css": {
-    "summary": "Tailwind input that scans Jinja templates and disables the embedded daisyUI noise texture for the same-origin image policy."
+    "summary": "Tailwind and daisyUI theme colors, responsive workspace styling and reduced-motion rules."
   },
   "src/chathat/organizations/templates/landing.html": {
     "summary": "Public home page with session-aware navigation, an example chat and planned chatbot features."
   },
   "src/chathat/organizations/templates/base.html": {
-    "summary": "Shared layout with nonce-authorized requestFeedback() and deferred HTMX, JSON encoder and Alpine assets for interactive pages."
+    "summary": "Shared theme control, authentication layout and nonce-protected feedback for interactive pages."
+  },
+  "src/chathat/organizations/templates/roles.html": {
+    "summary": "Owner role catalog with shared permissions, custom role forms and HTMX member assignment and removal."
+  },
+  "src/chathat/organizations/templates/account.html": {
+    "summary": "Authenticated account settings showing Google connection status, recovery guidance and the CSRF-protected linking form."
+  },
+  "src/chathat/organizations/templates/organization.html": {
+    "summary": "Read-only organization profile with workspace name and ID, signed-in user, role, directory access and an owner link to manage roles."
+  },
+  "src/chathat/organizations/templates/dashboard_layout.html": {
+    "summary": "Shared responsive workspace header, navigation, theme toggle, content block and footer."
   },
   "src/chathat/organizations/templates/dashboard.html": {
-    "summary": "Permission-gated dashboard with HTMX sign-out, member and invitation requests and Alpine disclosure() and invitationLink() components."
+    "summary": "Team dashboard with account settings, permission-based profile and role links, HTMX sign-out, members and invitations."
   },
   "src/chathat/organizations/templates/members.html": {
     "summary": "Permission-gated HTMX fragment listing organization members."
@@ -3640,15 +3953,37 @@
     "summary": "Alpine acceptInvitation() for URL fragment handling and HTMX JSON password submission with a hidden token."
   },
   "src/chathat/organizations/templates/register.html": {
-    "summary": "HTMX JSON registration form for workspace owners."
+    "summary": "Workspace registration with password or optional Google authorization using only the organization name."
   },
   "src/chathat/organizations/templates/sign_in.html": {
-    "summary": "HTMX JSON password sign-in form with inline request feedback."
+    "summary": "Password sign-in and optional Google sign-in with recovery messages for browser redirects."
   },
   "src/chathat/organizations/routes/dashboard.py": {
-    "summary": "Renders public and interactive pages with scoped script policies and handles member fragments, invitation creation and acceptance.",
+    "summary": "Renders authentication, account settings, dashboard, organization profile and role pages and handles member fragments and invitations.",
     "namespace": "chathat.organizations.routes.dashboard",
     "functions": [
+      {
+        "name": "roles_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "OwnerIdentity"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/dashboard/roles', response_class=HTMLResponse)"
+        ]
+      },
       {
         "name": "interactive_page",
         "parameters": [
@@ -3675,6 +4010,10 @@
           {
             "name": "request",
             "type": "Request"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
           }
         ],
         "returns": "HTMLResponse",
@@ -3707,6 +4046,10 @@
           {
             "name": "request",
             "type": "Request"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
           }
         ],
         "returns": "HTMLResponse",
@@ -3741,8 +4084,8 @@
             "type": "IdentityDependency"
           },
           {
-            "name": "session",
-            "type": "SessionDependency"
+            "name": "role",
+            "type": "CurrentRole"
           }
         ],
         "returns": "HTMLResponse",
@@ -3824,6 +4167,54 @@
         "decorators": [
           "router.post('/invitations/accept', status_code=204, dependencies=[Depends(require_auth_request_header), Depends(require_json)])"
         ]
+      },
+      {
+        "name": "account_page",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          }
+        ],
+        "returns": "HTMLResponse",
+        "decorators": [
+          "router.get('/dashboard/account', response_class=HTMLResponse)"
+        ]
+      },
+      {
+        "name": "organization_page",
+        "async": true,
+        "decorators": [
+          "router.get('/dashboard/organization', response_class=HTMLResponse)"
+        ],
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "organization",
+            "type": "CurrentOrganization"
+          },
+          {
+            "name": "identity",
+            "type": "IdentityDependency"
+          },
+          {
+            "name": "role",
+            "type": "CurrentRole"
+          }
+        ],
+        "returns": "HTMLResponse"
       }
     ]
   },

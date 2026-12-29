@@ -10,6 +10,8 @@
 
 Follow the [development workflow](development-workflow.md). Codex implements each step directly, writes and runs deterministic pytest coverage, and presents each verified batch for developer review before staging. Inspect the checkout and actual test results for implementation state. The specification governs requirements and this plan governs order.
 
+Every user-facing implementation and test pair includes a reachable, working UI connected to the backend and verified end to end. Apply the [feature completion criteria](development-workflow.md#feature-completion) before advancing. Do not defer the first usable interface to Phase 10.
+
 Use real PostgreSQL/pgvector, Redis and Celery when verifying their behavior. Mock external providers. Include permission failures, boundaries, rollback and tenant isolation where relevant.
 
 **Naming:** `Pxx-Iyy` = implementation; `Pxx-Tyy` = its immediately following test task. A phase is complete only after all paired tests pass, migrations work from a clean database, and the phase's end-to-end increment is demonstrable.
@@ -464,7 +466,7 @@ Test locale fallback, translation coverage, RTL markup and missing translations.
 
 ### P10-I02 — Implement: End-to-end management workflows
 
-Complete dashboard overview, chatbot, knowledge, conversation, usage, organization and support workflows.
+Integrate and refine the existing dashboard overview, chatbot, knowledge, conversation, usage, organization and support workflows across pages and locales.
 
 ### P10-T02 — Test: End-to-end management workflows
 

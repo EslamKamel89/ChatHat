@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from sqlalchemy.dialects.postgresql import insert
-from sqlmodel import col, select
+from sqlmodel import col
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from chathat.auth.dependencies.identity import Identity
@@ -11,13 +11,12 @@ from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.request import require_json
 from chathat.core.utils.debug import pr
 from chathat.organizations.dependencies.rbac import (
+    CurrentOrganization,
     MemberReader,
-    OrganizationReader,
     OwnerIdentity,
     OwnerWriteIdentity,
 )
 from chathat.organizations.models.audit_event import AuditEvent
-from chathat.organizations.models.organization import Organization
 from chathat.organizations.models.role import Role
 from chathat.organizations.schemas.rbac import (
     MemberView,
@@ -97,23 +96,10 @@ async def commit_access_change(
 
 @router.get("/me")
 async def get_my_organization(
-    identity: OrganizationReader,
-    session: SessionDependency,
-    response: Response,
+    organization: CurrentOrganization, response: Response
 ) -> OrganizationView:
-    """Return the organization associated with the authenticated session.
-
-    Each dashboard user belongs to exactly one organization. Derive its ID
-    from the authenticated identity so callers do not have to supply it in
-    the URL. OrganizationReader enforces permission to read the profile.
-    """
-    query = select(Organization).where(col(Organization.id) == identity.organization_id)
-    organization = (await session.exec(query)).one_or_none()
-    if organization is None or organization.id is None:
-        raise HTTPException(404, "Organization not found")
-
     response.headers["Cache-Control"] = "no-store"
-    return OrganizationView(id=organization.id, name=organization.name)
+    return organization
 
 
 @router.get("/members")

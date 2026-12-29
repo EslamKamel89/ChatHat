@@ -6,3 +6,79 @@
 :root {
   --fx-noise: none;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-base-100: #171b2d;
+  --color-base-200: #0e1120;
+  --color-base-300: #30364c;
+  --color-base-content: #f1f3ff;
+  --color-primary: #b2a2ff;
+  --color-primary-content: #21184c;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f5fc;
+  --color-base-300: #dee1ef;
+  --color-base-content: #1b203b;
+  --color-primary: #5841ce;
+  --color-primary-content: #ffffff;
+}
+
+[data-theme="dark"] .switch-dark,
+[data-theme="light"] .switch-light {
+  display: none;
+}
+
+.workspace {
+  background: radial-gradient(
+    ellipse at 80% 0%,
+    color-mix(in srgb, var(--color-primary) 10%, transparent),
+    transparent 50%
+  );
+}
+.workspace main {
+  animation: appear 240ms ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace main {
+    animation: none;
+  }
+}
+.workspace :is(.card, article, section.rounded-3xl, form.rounded-3xl) {
+  box-shadow: 0 10px 32px #070d2409;
+}
+.workspace .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 2.75rem;
+  padding-block: 0.6rem;
+}
+.workspace nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.8rem;
+}
+.workspace nav a:is(:hover, [aria-current]) {
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+.aurora {
+  color: white;
+  background:
+    radial-gradient(ellipse at 95% 10%, #5089ed 0%, transparent 55%),
+    radial-gradient(ellipse at 20% 110%, #8244ce 0%, transparent 60%),
+    linear-gradient(115deg, #352b92, #614ad4);
+}
+.aurora svg {
+  --color-primary: #5642c7;
+}

@@ -1,38 +1,36 @@
-{% extends "base.html" %} {% block title %}Dashboard · ChatHat{% endblock %}
-{% block page %}
-  <header class="border-b border-base-300 bg-base-100">
-    <div
-      class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-10"
-    >
-      <a href="/dashboard/view" class="inline-flex text-primary"
-        >{{ brand() }}</a
-      >
-      <form
-        method="post"
-        hx-post="/auth/logout"
-        hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'
-        hx-disabled-elt="find button"
-        hx-swap="none"
-      >
-        <button type="submit" class="btn btn-ghost rounded-xl border-base-300">
-          Sign out
-        </button>
-      </form>
-    </div>
-  </header>
+{% extends "dashboard_layout.html" %}
+{% block title %}Dashboard · ChatHat{% endblock %}
+{% block workspace %}
   <main class="mx-auto max-w-6xl px-5 py-6 sm:p-10">
     <section
-      class="flex items-center justify-between gap-6 overflow-hidden rounded-3xl bg-primary px-6 text-primary-content sm:px-10"
+      class="flex items-center justify-between gap-6 overflow-hidden rounded-3xl aurora px-6 sm:px-10"
     >
       <div class="min-w-0 py-9">
-        <span
-          class="badge rounded-full border-primary-content/30 bg-primary-content/10 text-primary-content"
+        <span class="badge rounded-full border-white/30 bg-white/10 text-white"
           >{{ 'Owner' if is_owner else 'Member' }}</span
         >
         <h1 class="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
           Team dashboard
         </h1>
         <p class="mt-2 text-sm wrap-anywhere">{{ email }}</p>
+        <div
+          class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold"
+        >
+          {% if can_read_organization %}
+            <a href="/dashboard/organization" class="link"
+              >Organization profile</a
+            >
+          {% endif %}
+          <form
+            method="post"
+            hx-post="/auth/logout"
+            hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'
+            hx-disabled-elt="find button"
+            hx-swap="none"
+          >
+            <button type="submit" class="link cursor-pointer">Sign out</button>
+          </form>
+        </div>
       </div>
       <div class="hidden w-64 shrink-0 sm:block">{{ conversation() }}</div>
     </section>
@@ -74,6 +72,11 @@
             >
               Load members
             </button>
+            {% if is_owner %}
+              <a class="link link-primary self-start" href="/dashboard/roles"
+                >Manage roles and permissions</a
+              >
+            {% endif %}
             <div id="member-list" class="empty:hidden" aria-live="polite"></div>
           </div>
         </section>

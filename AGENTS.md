@@ -23,6 +23,8 @@ Inspect the actual repository tree and relevant source files. Do not assume file
 
 Treat each implementation ID and matching pytest ID as a single step. Integrate tests into every batch. Close all paired test obligations before proceeding. Preserve approved scope and earlier work. Explain real decisions, outcomes and failure paths using verified files and lines. Report missing evidence explicitly.
 
+**Finish each user-facing feature end to end.** After implementing the backend, build and connect its UI in the same step. Keep the step open until the intended user can reach the feature, complete the workflow and see the result. Verify the UI and backend together before marking the feature complete or starting another feature. See [feature completion](docs/development-workflow.md#feature-completion).
+
 ## Architectural invariants
 
 - **Feature directory layout:** `src/chathat/core/` and every feature root `src/chathat/<feature>/` must contain only directories, with `__init__.py` as the sole permitted direct file. Place all other files in responsibility-based subdirectories. This restriction does not apply to the application root `src/chathat/` or generated/ignored runtime artifacts.

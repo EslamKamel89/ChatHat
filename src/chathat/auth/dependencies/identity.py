@@ -21,6 +21,7 @@ class Identity:
     organization_id: int
     email: str
     is_owner: bool
+    google_linked: bool
     token: str
 
 
@@ -51,7 +52,7 @@ async def require_identity(
     request: Request,
     state: AppStateDependency,
     session: SessionDependency,
-):
+) -> Identity:
     token = read_token(request, secure_cookies(state.config))
     if not token:
         pr("Session cookie missing or malformed", "auth.session.rejected")
@@ -65,6 +66,7 @@ async def require_identity(
         organization_id=user.organization_id,
         email=user.email,
         is_owner=user.is_owner,
+        google_linked=user.google_sub is not None,
         token=token,
     )
 

@@ -16,14 +16,19 @@ async def resolve_google_account(
     # verified by Google and normalized by the callback
     email: str,
     # recovered from the stored OAuth flow
-    organization_name: str,
+    organization_name: str | None,
 ) -> int:
-    result = await session.exec(select(User).where(col(User.google_sub) == subject))
-    linked = result.one_or_none()
-    if linked is not None:
-        assert linked.id is not None
+    result = await session.exec(
+        select(col(User.id)).where(col(User.google_sub) == subject)
+    )
+    linked_user_id = result.one_or_none()
+    if linked_user_id is not None:
         pr("Using existing Google link", "auth.google.account.resolved")
-        return linked.id
+        return linked_user_id
+    if organization_name is None:
+        pr("No linked account", "auth.google.account.unlinked")
+        raise HTTPException(404, "Google account is not linked")
+
     pr("Provisioning organization and owner", "auth.google.account.provisioning")
     organization = Organization(name=organization_name)
     session.add(organization)

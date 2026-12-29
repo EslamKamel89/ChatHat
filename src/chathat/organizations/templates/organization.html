@@ -1,0 +1,62 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Organization profile · ChatHat{% endblock %}
+{% block workspace %}
+  <main class="mx-auto max-w-2xl px-5 py-8 sm:py-14">
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
+      Organization profile
+    </h1>
+    <section
+      class="mt-8 overflow-hidden rounded-3xl border border-base-300 bg-base-100"
+      aria-labelledby="organization-name"
+    >
+      <header class="aurora px-6 py-7 sm:px-8">
+        <h2 id="organization-name" class="text-2xl font-bold wrap-anywhere">
+          {{ organization.name }}
+        </h2>
+        <p class="mt-2 text-sm">
+          Organization ID <span class="font-mono">{{ organization.id }}</span>
+        </p>
+      </header>
+      <div class="p-6 sm:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xl font-semibold">Your access</h3>
+          <span class="badge badge-soft badge-primary"
+            >{{ 'Owner' if is_owner else 'Member' }}</span
+          >
+        </div>
+        <p class="mt-1 wrap-anywhere text-base-content/75">{{ email }}</p>
+        <dl class="mt-5 divide-y divide-base-300 text-sm">
+          {% if role_name %}
+            <div class="flex justify-between gap-4 py-3">
+              <dt class="shrink-0">Assigned role</dt>
+              <dd class="text-right font-semibold wrap-anywhere">
+                {{ role_name }}
+              </dd>
+            </div>
+          {% endif %}
+          <div class="flex justify-between gap-4 py-3">
+            <dt>Organization profile</dt>
+            <dd class="font-semibold">Can view</dd>
+          </div>
+          <div class="flex justify-between gap-4 py-3">
+            <dt>Member directory</dt>
+            <dd class="font-semibold">
+              {{ "Can view" if can_read_members else "No access" }}
+            </dd>
+          </div>
+        </dl>
+        {% if is_owner %}
+          <a
+            class="btn btn-outline btn-primary mt-4 rounded-xl"
+            href="/dashboard/roles"
+            >Manage roles and permissions</a
+          >
+        {% else %}
+          <p class="mt-4 text-sm text-base-content/70">
+            Ask an owner to change your access.
+          </p>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+{% endblock %}

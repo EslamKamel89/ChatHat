@@ -2,7 +2,7 @@
 
 **ChatHat** is a multi-tenant SaaS platform for creating AI-powered website chatbots. Organizations can configure and publish chatbots, connect reusable knowledge bases, upload documents, and embed a chatbot on their websites. ChatHat is designed to answer visitors using the organization's own content, offer support actions when information is insufficient, and provide administrators with conversation and answer-inspection tools.
 
-> **Project status:** Phase 02 is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and a dashboard shell. Phase 03 begins with plans and manual provisioning.
+> **Project status:** Phase 02 is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. Phase 03 begins with plans and manual provisioning.
 
 ## Planned technology stack
 
@@ -73,6 +73,58 @@ template loads the tab icon from `/static/app/favicon.svg`. The stylesheet sets
 `--fx-noise` to `none` so daisyUI skips its embedded texture while the image
 policy stays restricted to the same origin.
 
+## Google sign-in and registration
+
+Google is optional. Leave all four Google settings empty for password-only access.
+To enable Google, configure `CHATHAT_GOOGLE_CLIENT_ID`, `CHATHAT_GOOGLE_CLIENT_SECRET`,
+`CHATHAT_GOOGLE_REDIRECT_URI` and a private random `CHATHAT_GOOGLE_OAUTH_COOKIE_KEY`
+of at least 32 characters in the local environment. Register the exact callback URL
+with Google, for example `http://127.0.0.1:8000/auth/google/callback` in development.
+Recreate the API container after changing settings and open the app on that same host.
+
+- On `/register`, enter the organization name and choose **Sign up with Google**.
+  HTMX posts only the name to `/auth/google/register`. A new verified identity
+  creates a workspace and owner. An already linked identity returns to its workspace.
+- On `/sign-in`, choose **Sign in with Google**. Starting without a workspace name
+  only signs in a linked identity. A matching email alone never links accounts.
+- If Google is unavailable or authorization is canceled, retry or use your existing
+  password. Registration and sign-in still support the password forms.
+
+### Link Google to an existing account
+
+Owners and members can open **Team dashboard → Account settings**
+(`/dashboard/account`) to see whether Google is connected. Choose **Link Google
+account** and authorize the Google account whose verified email matches your
+ChatHat email. Stay signed in to the same ChatHat session until you return.
+
+After linking, Account settings shows **Connected**. Your password still works.
+A canceled attempt can be retried. If your session changes, sign back in to the
+original account before retrying. A Google identity already linked elsewhere
+cannot be transferred through this flow.
+
+## Organization profile
+
+Open **Team dashboard → Organization profile** (`/dashboard/organization`) to
+view your organization's name and ID, your signed-in email, your role and
+whether you can view the member directory. The profile is read-only. It uses
+the same organization and permission check as `GET /organizations/me`.
+
+Owners always have access. Members need **View organization profile**
+(`organization.read`). **View members** (`members.read`) is independent.
+If an owner revokes profile access, the next dashboard load hides the link
+and opening the profile directly returns HTTP 403.
+
+## Roles and permissions
+
+As an owner, open **Team dashboard → Members → Manage roles and permissions**
+(`/dashboard/roles`). Create a custom role and choose which permissions to grant.
+Editing its permissions affects every assigned member on their next request.
+Shared roles can be assigned but only workspace roles are editable.
+
+Under **Member access**, select a role and choose **Save role**. Choose **No role**
+to revoke the assignment. Owners always have full access. Each successful save
+reloads the page, so save one form at a time.
+
 ## Frontend conventions
 
 Use HTMX for requests. Sign-in, registration and invitation acceptance use
@@ -80,7 +132,7 @@ Use HTMX for requests. Sign-in, registration and invitation acceptance use
 HTMX sign-in and registration responses redirect to the dashboard. Invitation
 acceptance and sign-out redirect to sign-in. Only successful requests with
 `HX-Request: true` receive the `HX-Redirect` header.
-Sign-out and invitation creation require the session's CSRF header.
+Sign-out, Google linking, invitation creation and role changes require the session’s CSRF header.
 Invitation creation and member loading swap HTML fragments in place.
 
 Define each Alpine component as a **named function at the bottom of its
@@ -102,7 +154,21 @@ the fragment and binds the token to a hidden field. A missing token disables sub
 Interactive pages load same-origin HTMX, its JSON extension and standard Alpine.
 Only these pages allow `unsafe-eval` for Alpine expressions. The server generates
 a fresh script nonce per response. Keep untrusted data out of expressions and
-scripts, and render errors as text. The public landing page loads no scripts.
+scripts, and render errors as text.
+
+### Layout and appearance
+
+Every full page starts in dark mode unless the browser has a saved preference.
+Use the sun or moon button to switch themes. The shared script
+`/static/app/theme.js` reads `chathat.theme` from local storage before the
+stylesheet loads and synchronizes open tabs. With storage disabled, the change
+lasts until navigation. The landing page and organization profile load only
+this script.
+
+Dashboard pages extend `dashboard_layout.html` and place their main content
+in the `workspace` block. The shared header holds navigation and the theme
+button. The footer links back to the public site. HTMX fragments inherit the
+current theme from the page.
 
 After each code change, [run Black and Prettier](commands.md#format-changed-files)
 on the affected Python and HTML files respectively.

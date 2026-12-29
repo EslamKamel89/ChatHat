@@ -104,7 +104,7 @@ Ref fk_auth_sessions_user_id_users: auth_sessions.user_id > users.id [delete: ca
 Table google_oauth_flows {
   state_digest varchar(64) [pk, note: 'Digest of the random state used to correlate Maya’s redirect and callback.']
   expires_at timestamptz [not null, note: 'Short expiry for Maya’s pending Google callback.']
-  organization_name varchar(200) [note: 'North Bicycle Studio if Maya requests fresh setup. Empty for linking.']
+  organization_name varchar(200) [note: 'North Bicycle Studio if Maya requests fresh setup. Empty for returning sign-in and linking.']
   link_session_digest varchar(64) [note: 'Digest binding a link flow to Maya’s initiating dashboard session. Compared at runtime.']
 
   indexes {

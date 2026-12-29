@@ -8,6 +8,36 @@
 %}
   <h1 class="text-4xl font-bold tracking-tight">Welcome back</h1>
   <p class="mt-3 text-base-content/75">Sign in to your ChatHat workspace.</p>
+  {% if google_enabled %}
+    {% set reason = request.query_params.get("google_error") %}
+    {% if reason %}
+      <p
+        role="alert"
+        class="mt-4 rounded-xl bg-error/10 p-4 text-sm text-error"
+      >
+        {% if reason == "unlinked" %}
+          This Google account isn’t linked. Sign in with your password and link
+          Google in Account settings, or
+          <a class="link" href="/register">create a new workspace</a>.
+        {% elif reason == "session" %}
+          Your session changed. Sign in to the original account and restart
+          linking from Account settings.
+        {% elif reason == "conflict" %}
+          This email already has an account. Sign in with your original method.
+        {% elif reason == "unavailable" %}
+          Google sign-in is unavailable. Try again later or use your password.
+        {% else %}
+          Google sign-in didn’t finish. Try again or use your password.
+        {% endif %}
+      </p>
+    {% endif %}
+    <a
+      class="btn btn-outline mt-6 h-12 w-full rounded-xl"
+      href="/auth/google/start"
+      >Sign in with Google</a
+    >
+    <div class="divider text-sm text-base-content/60">or use email</div>
+  {% endif %}
   <form
     class="mt-9 grid gap-5"
     method="post"

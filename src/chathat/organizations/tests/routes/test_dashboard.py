@@ -264,7 +264,9 @@ def test_page_scripts(dashboard: Dashboard) -> None:
     browser = dashboard.owner.client
     landing = browser.get("/")
     assert landing.status_code == 200
-    assert "<script" not in landing.text
+    assert re.findall(r"<script[^>]*>", landing.text) == [
+        '<script src="/static/app/theme.js">'
+    ]
     assert "unsafe-eval" not in landing.headers["content-security-policy"]
     assert 'href="/static/css/dashboard.css"' in landing.text
 
@@ -427,6 +429,13 @@ def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
     assert page.status_code == 200
     assert page.headers["cache-control"] == "no-store"
     assert "member@example.com" in page.text
+    assert 'href="/dashboard/account"' in page.text
+    settings = recipient.get("/dashboard/account")
+    assert settings.status_code == 200
+    assert "member@example.com" in settings.text
+    assert "owner@example.com" not in settings.text
+    assert "Google sign-in is disabled" in settings.text
+    assert "/auth/google/link" not in settings.text
     assert "Workspace access" in page.text
     assert 'hx-post="/dashboard/invitations"' not in page.text
     assert 'hx-get="/dashboard/members"' not in page.text
@@ -502,3 +511,33 @@ def test_invitation_mutation_requires_owner_session_and_matching_csrf(
     assert logout_headers == headers == {"X-CSRF-Token": owner.csrf_token}
     assert owner.client.post(INVITATIONS, data=data, headers=headers).status_code == 201
     assert asyncio.run(scalar(dashboard.url, "SELECT count(*) FROM invitations")) == 2
+
+
+def test_theme_and_workspace_layout(dashboard: Dashboard) -> None:
+    browser = dashboard.owner.client
+    workspace = (
+        DASHBOARD,
+        "/dashboard/account",
+        "/dashboard/roles",
+        "/dashboard/organization",
+    )
+    for path in ("/", "/register", "/sign-in", ACCEPT, *workspace):
+        page = browser.get(path)
+        assert page.status_code == 200
+        html = page.text
+        assert 'data-theme="dark"' in html
+        assert html.count("data-theme-toggle") == 1
+        assert html.count("/static/app/theme.js") == 1
+        assert html.index("/static/app/theme.js") < html.index(
+            "/static/css/dashboard.css"
+        )
+        assert "Switch to light theme" in html and "Switch to dark theme" in html
+        if path in workspace:
+            assert html.index("<header") < html.index("<main") < html.index("<footer")
+            assert 'aria-label="Workspace"' in html
+            assert 'href="/dashboard/account"' in html
+            assert 'href="/dashboard/view"' in html
+    fragment = browser.get("/dashboard/members")
+    assert fragment.status_code == 200
+    assert "data-theme-toggle" not in fragment.text
+    assert "<script" not in fragment.text

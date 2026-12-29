@@ -1,0 +1,170 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}Roles and permissions · ChatHat{% endblock %}
+{% macro grants(selected, readonly=false) %}
+  <fieldset class="grid gap-3">
+    <legend class="mb-2 text-sm font-semibold">Permissions</legend>
+    {% for permission, label in permissions.items() %}
+      <label class="flex items-center gap-3">
+        <input
+          class="checkbox checkbox-primary checkbox-sm"
+          type="checkbox"
+          name="permissions"
+          value="{{ permission.value }}"
+          {% if permission.value in selected %}checked{% endif %}
+          {% if readonly %}disabled{% endif %}
+        />
+        {{ label }}
+      </label>
+    {% endfor %}
+  </fieldset>
+{% endmacro %}
+{% block workspace %}
+  <main
+    class="mx-auto max-w-5xl px-5 py-8 sm:px-10"
+    hx-ext="role-json"
+    hx-headers='{"X-CSRF-Token":"{{ csrf }}"}'
+    hx-swap="none"
+    hx-disabled-elt="find button"
+    @htmx:after-request="if ($event.detail.successful) window.location.reload()"
+  >
+    <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
+      Roles and permissions
+    </h1>
+    <p class="mt-2 text-base-content/75">
+      Owners have full access. Each member can have one role in this workspace.
+    </p>
+    <p
+      class="alert alert-error sticky top-2 z-10 mt-4"
+      role="alert"
+      hidden
+      :hidden="!error"
+      x-text="error"
+    ></p>
+    <div class="mt-7 grid items-start gap-6 lg:grid-cols-2">
+      <section class="grid min-w-0 gap-4">
+        <h2 class="text-xl font-bold">Workspace roles</h2>
+        <form
+          class="grid gap-5 rounded-3xl border border-base-300 bg-base-100 p-6"
+          hx-post="/organizations/roles"
+        >
+          <label class="grid gap-2 font-semibold"
+            >New role name
+            <input
+              name="name"
+              class="input w-full rounded-xl font-normal"
+              placeholder="Reader"
+              required
+              maxlength="80"
+              pattern=".*\S.*"
+          /></label>
+          {{ grants([]) }}
+          <button class="btn btn-primary rounded-xl" type="submit">
+            Create role
+          </button>
+        </form>
+        {% for role in roles %}
+          <article
+            class="grid gap-4 rounded-3xl border border-base-300 bg-base-100 p-6"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-bold wrap-anywhere">{{ role.name }}</h3>
+              <span class="badge badge-soft badge-primary shrink-0"
+                >{{ "Shared · read only" if role.organization_id is none else "Custom" }}</span
+              >
+            </div>
+            {% if role.organization_id is none %}
+              {{ grants(role.permissions, true) }}
+            {% else %}
+              <form
+                class="grid gap-4"
+                hx-put="/organizations/roles/{{ role.id }}/permissions"
+              >
+                {{ grants(role.permissions) }}
+                <button
+                  class="btn btn-outline btn-primary rounded-xl"
+                  type="submit"
+                >
+                  Save permissions
+                </button>
+              </form>
+            {% endif %}
+          </article>
+        {% else %}
+          <p>No roles yet. Create one to grant access.</p>
+        {% endfor %}
+      </section>
+      <section class="grid min-w-0 gap-4">
+        <h2 class="text-xl font-bold">Member access</h2>
+        <div
+          class="divide-y divide-base-300 rounded-3xl border border-base-300 bg-base-100 px-6"
+        >
+          {% for member in members %}
+            <form
+              class="grid gap-3 py-5"
+              hx-put="/organizations/members/{{ member.id }}/role"
+            >
+              <label
+                for="member-{{ member.id }}"
+                class="font-semibold wrap-anywhere"
+                >{{ member.email }}</label
+              >
+              <div class="flex gap-2">
+                <select
+                  id="member-{{ member.id }}"
+                  class="select min-w-0 flex-1 rounded-xl"
+                  name="role_id"
+                >
+                  <option value="">No role</option>
+                  {% for role in roles %}
+                    <option
+                      value="{{ role.id }}"
+                      {% if member.role_id == role.id %}selected{% endif %}
+                    >
+                      {{ role.name }} ·
+                      {{ "Shared" if role.organization_id is none else "Custom" }}
+                    </option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-primary rounded-xl" type="submit">
+                  Save role
+                </button>
+              </div>
+            </form>
+          {% else %}
+            <p class="py-6">
+              Invite a member from the team dashboard to assign a role.
+            </p>
+          {% endfor %}
+        </div>
+        <p class="text-sm text-base-content/70">
+          Choose No role to remove access granted by a role. Permission changes
+          apply on the next request.
+        </p>
+      </section>
+    </div>
+  </main>
+{% endblock %}
+{% block components %}
+  <script nonce="{{ script_nonce }}">
+    document.addEventListener("DOMContentLoaded", () => {
+      // Preserve empty and single-item permission arrays and explicit revocation.
+      htmx.defineExtension("role-json", {
+        onEvent(name, event) {
+          if (name === "htmx:configRequest") {
+            event.detail.headers["Content-Type"] = "application/json";
+          }
+        },
+        encodeParameters(xhr, fields) {
+          if (fields.has("role_id")) {
+            return JSON.stringify({
+              role_id: Number(fields.get("role_id")) || null,
+            });
+          }
+          const payload = { permissions: fields.getAll("permissions") };
+          if (fields.has("name")) payload.name = fields.get("name");
+          return JSON.stringify(payload);
+        },
+      });
+    });
+  </script>
+{% endblock %}

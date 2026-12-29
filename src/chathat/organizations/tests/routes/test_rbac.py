@@ -10,7 +10,12 @@ from pydantic import SecretStr
 from sqlalchemy.engine import URL
 
 from chathat.core.settings.config import Config
-from chathat.core.tests.database.support import disposable_database, execute, migrate, scalar
+from chathat.core.tests.database.support import (
+    disposable_database,
+    execute,
+    migrate,
+    scalar,
+)
 from chathat.main import create_app
 
 ME = "/organizations/me"
@@ -126,41 +131,67 @@ def test_permission_matrix_and_live_revocation(scenario: Scenario) -> None:
         scenario.shared_id: 0,
         custom_id: owner.organization_id,
     }
-    assert owner.client.post(
-        ROLES, json={"name": "Reader", "permissions": []}, headers=owner.csrf
-    ).status_code == 409
-    assert owner.client.put(
-        assignment, json={"role_id": custom_id}, headers=owner.csrf
-    ).status_code == 204
+    assert (
+        owner.client.post(
+            ROLES, json={"name": "Reader", "permissions": []}, headers=owner.csrf
+        ).status_code
+        == 409
+    )
+    assert (
+        owner.client.put(
+            assignment, json={"role_id": custom_id}, headers=owner.csrf
+        ).status_code
+        == 204
+    )
     assert member.client.get(ME).status_code == 200
     assert member.client.get(MEMBERS).status_code == 403
-    assert owner.client.put(
-        f"{ROLES}/{custom_id}/permissions", json={"permissions": []}, headers=owner.csrf
-    ).status_code == 200
+    assert (
+        owner.client.put(
+            f"{ROLES}/{custom_id}/permissions",
+            json={"permissions": []},
+            headers=owner.csrf,
+        ).status_code
+        == 200
+    )
     assert member.client.get(ME).status_code == 403
 
     for _ in range(2):
-        assert owner.client.put(
-            assignment, json={"role_id": scenario.shared_id}, headers=owner.csrf
-        ).status_code == 204
-    assert asyncio.run(
-        scalar(scenario.url, f"SELECT role_scope_id FROM users WHERE id = {member.user_id}")
-    ) == 0
+        assert (
+            owner.client.put(
+                assignment, json={"role_id": scenario.shared_id}, headers=owner.csrf
+            ).status_code
+            == 204
+        )
+    assert (
+        asyncio.run(
+            scalar(
+                scenario.url,
+                f"SELECT role_scope_id FROM users WHERE id = {member.user_id}",
+            )
+        )
+        == 0
+    )
     directory = member.client.get(MEMBERS)
     assert directory.status_code == 200
     assert {row["id"] for row in directory.json()} == {owner.user_id, member.user_id}
 
-    assert owner.client.put(
-        assignment, json={"role_id": None}, headers=owner.csrf
-    ).status_code == 204
+    assert (
+        owner.client.put(
+            assignment, json={"role_id": None}, headers=owner.csrf
+        ).status_code
+        == 204
+    )
     assert member.client.get(MEMBERS).status_code == 403
-    assert asyncio.run(
-        scalar(
-            scenario.url,
-            "SELECT role_scope_id IS NULL AND role_id IS NULL "
-            f"FROM users WHERE id = {member.user_id}",
+    assert (
+        asyncio.run(
+            scalar(
+                scenario.url,
+                "SELECT role_scope_id IS NULL AND role_id IS NULL "
+                f"FROM users WHERE id = {member.user_id}",
+            )
         )
-    ) is True
+        is True
+    )
     assert asyncio.run(
         scalar(scenario.url, "SELECT array_agg(action ORDER BY id) FROM audit_events")
     ) == [
@@ -172,22 +203,39 @@ def test_permission_matrix_and_live_revocation(scenario: Scenario) -> None:
     ]
 
 
-def test_shared_role_is_protected_and_members_cannot_escalate(scenario: Scenario) -> None:
+def test_shared_role_is_protected_and_members_cannot_escalate(
+    scenario: Scenario,
+) -> None:
     owner, member = scenario.owner, scenario.member
     payload = {"name": "Escalated", "permissions": ["organization.read"]}
     assert owner.client.post(ROLES, json=payload).status_code == 403
-    assert member.client.post(ROLES, json=payload, headers=member.csrf).status_code == 403
-    assert member.client.put(
-        assignment_path(member), json={"role_id": scenario.shared_id}, headers=member.csrf
-    ).status_code == 403
-    assert owner.client.put(
-        assignment_path(owner), json={"role_id": scenario.shared_id}, headers=owner.csrf
-    ).status_code == 409
-    assert owner.client.put(
-        f"{ROLES}/{scenario.shared_id}/permissions",
-        json={"permissions": []},
-        headers=owner.csrf,
-    ).status_code == 404
+    assert (
+        member.client.post(ROLES, json=payload, headers=member.csrf).status_code == 403
+    )
+    assert (
+        member.client.put(
+            assignment_path(member),
+            json={"role_id": scenario.shared_id},
+            headers=member.csrf,
+        ).status_code
+        == 403
+    )
+    assert (
+        owner.client.put(
+            assignment_path(owner),
+            json={"role_id": scenario.shared_id},
+            headers=owner.csrf,
+        ).status_code
+        == 409
+    )
+    assert (
+        owner.client.put(
+            f"{ROLES}/{scenario.shared_id}/permissions",
+            json={"permissions": []},
+            headers=owner.csrf,
+        ).status_code
+        == 404
+    )
     invalid = owner.client.post(
         ROLES, json={"name": "Escalated", "permissions": ["owner"]}, headers=owner.csrf
     )
@@ -202,23 +250,35 @@ def test_foreign_and_forged_scope_are_rejected(scenario: Scenario) -> None:
     assignment = assignment_path(member)
     assert other.client.get(ME).json() == {"id": other.organization_id, "name": "South"}
     assert {row["id"] for row in owner.client.get(ROLES).json()} == {scenario.shared_id}
-    assert owner.client.put(
-        assignment_path(other), json={"role_id": None}, headers=owner.csrf
-    ).status_code == 404
-    assert owner.client.put(
-        assignment, json={"role_id": foreign_role}, headers=owner.csrf
-    ).status_code == 404
-    assert owner.client.put(
-        f"{ROLES}/{foreign_role}/permissions",
-        json={"permissions": []},
-        headers=owner.csrf,
-    ).status_code == 404
+    assert (
+        owner.client.put(
+            assignment_path(other), json={"role_id": None}, headers=owner.csrf
+        ).status_code
+        == 404
+    )
+    assert (
+        owner.client.put(
+            assignment, json={"role_id": foreign_role}, headers=owner.csrf
+        ).status_code
+        == 404
+    )
+    assert (
+        owner.client.put(
+            f"{ROLES}/{foreign_role}/permissions",
+            json={"permissions": []},
+            headers=owner.csrf,
+        ).status_code
+        == 404
+    )
 
     for forged in (
         {"role_id": foreign_role, "role_scope_id": 0},
         {"role_id": None, "organization_id": other.organization_id},
     ):
-        assert owner.client.put(assignment, json=forged, headers=owner.csrf).status_code == 422
+        assert (
+            owner.client.put(assignment, json=forged, headers=owner.csrf).status_code
+            == 422
+        )
 
     with pytest.raises(asyncpg.ForeignKeyViolationError) as bad_pair:
         asyncio.run(
@@ -240,3 +300,152 @@ def test_foreign_and_forged_scope_are_rejected(scenario: Scenario) -> None:
         )
     assert foreign_scope.value.constraint_name == "ck_users_valid_role_scope"
     assert asyncio.run(scalar(scenario.url, "SELECT count(*) FROM audit_events")) == 1
+
+
+def test_owner_role_management_page(scenario: Scenario) -> None:
+    owner, member = scenario.owner, scenario.member
+    page = "/dashboard/roles"
+    assert scenario.anonymous.get(page).status_code == 401
+    assert member.client.get(page).status_code == 403
+    assert page not in member.client.get("/dashboard/view").text
+    assert page in owner.client.get("/dashboard/view").text
+    foreign = create_role(scenario.other, [])
+    role = create_role(owner, ["members.read"])
+    response = owner.client.get(page)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    html = response.text
+    assert "member@example.com" in html
+    assert "other@example.com" not in html
+    assert assignment_path(owner) not in html
+    assert f'hx-put="{assignment_path(member)}"' in html
+    assert f'hx-post="{ROLES}"' in html
+    assert f'hx-put="{ROLES}/{role}/permissions"' in html
+    assert f"{ROLES}/{scenario.shared_id}/permissions" not in html
+    assert f'value="{scenario.shared_id}"' in html
+    assert f'value="{foreign}"' not in html
+    assert "Shared · read only" in html
+    assert "View organization profile" in html
+    assert "View members" in html
+    assert owner.csrf["X-CSRF-Token"] in html
+    for selected, expected_status in ((role, 200), (None, 403)):
+        saved = owner.client.put(
+            assignment_path(member), json={"role_id": selected}, headers=owner.csrf
+        )
+        assert saved.status_code == 204
+        refreshed = owner.client.get(page).text
+        assert (f'value="{role}" selected' in " ".join(refreshed.split())) == (
+            selected is not None
+        )
+        assert member.client.get("/dashboard/members").status_code == expected_status
+
+
+def test_organization_profile_uses_only_the_signed_in_tenant(
+    scenario: Scenario,
+) -> None:
+    path = "/dashboard/organization"
+    assert scenario.anonymous.get(path).status_code == 401
+    for actor, name, foreign in (
+        (scenario.owner, "North", scenario.other),
+        (scenario.other, "South", scenario.owner),
+    ):
+        assert f'href="{path}"' in actor.client.get("/dashboard/view").text
+        params = {"organization_id": foreign.organization_id}
+        profile = actor.client.get(path, params=params)
+        assert profile.status_code == 200
+        assert profile.headers["cache-control"] == "no-store"
+        assert profile.text.count("<script") == 1
+        assert '<script src="/static/app/theme.js"></script>' in profile.text
+        assert "unsafe-eval" not in profile.headers["content-security-policy"]
+        assert name in profile.text
+        assert foreign.client.get(ME).json()["name"] not in profile.text
+        assert actor.client.get(ME, params=params).json() == {
+            "id": actor.organization_id,
+            "name": name,
+        }
+        assert f'<span class="font-mono">{actor.organization_id}</span>' in profile.text
+        assert "Owner" in profile.text
+        assert 'href="/dashboard/roles"' in profile.text
+        assert "No access" not in profile.text
+
+
+def test_profile_access_changes_without_signing_in_again(scenario: Scenario) -> None:
+    owner, member = scenario.owner, scenario.member
+    path = "/dashboard/organization"
+    dashboard = "/dashboard/view"
+    assert path not in member.client.get(dashboard).text
+    assert member.client.get(path).status_code == 403
+    role = create_role(owner, ["organization.read"])
+    result = owner.client.put(
+        assignment_path(member), json={"role_id": role}, headers=owner.csrf
+    )
+    assert result.status_code == 204
+    home = member.client.get(dashboard)
+    assert path in home.text
+    assert "/dashboard/members" not in home.text
+    profile = member.client.get(path)
+    assert profile.status_code == 200
+    assert "North" in profile.text
+    assert "member@example.com" in profile.text
+    assert "owner@example.com" not in profile.text
+    assert "Reader" in profile.text
+    assert "No access" in profile.text
+    assert "/dashboard/roles" not in profile.text
+
+    permissions = f"{ROLES}/{role}/permissions"
+    granted = owner.client.put(
+        permissions,
+        json={"permissions": ["organization.read", "members.read"]},
+        headers=owner.csrf,
+    )
+    assert granted.status_code == 200
+    assert "No access" not in member.client.get(path).text
+
+    revoked = owner.client.put(
+        permissions, json={"permissions": ["members.read"]}, headers=owner.csrf
+    )
+    assert revoked.status_code == 200
+    home = member.client.get(dashboard)
+    assert path not in home.text
+    assert "/dashboard/members" in home.text
+    for endpoint in (path, ME):
+        denied = member.client.get(endpoint)
+        assert denied.status_code == 403
+        assert "North" not in denied.text
+
+
+def test_shared_profile_role_is_read_only_and_scoped_to_each_workspace(
+    scenario: Scenario,
+) -> None:
+    owner, member, other = scenario.owner, scenario.member, scenario.other
+    asyncio.run(
+        execute(
+            scenario.url,
+            """INSERT INTO roles (name, permissions)
+        VALUES ('Profile <reader>', '["organization.read"]')""",
+        )
+    )
+    roles = owner.client.get(ROLES).json()
+    shared = next(role for role in roles if role["name"] == "Profile <reader>")
+    role_id = shared["id"]
+    saved = owner.client.put(
+        assignment_path(member), json={"role_id": role_id}, headers=owner.csrf
+    )
+    assert saved.status_code == 204
+    for actor in (owner, other):
+        page = actor.client.get("/dashboard/roles")
+        assert page.status_code == 200
+        assert "Profile &lt;reader&gt;" in page.text
+        assert f"{ROLES}/{role_id}/permissions" not in page.text
+    empty = other.client.get("/dashboard/roles").text
+    assert "Invite a member" in empty
+    assert "member@example.com" not in empty
+    profile = member.client.get(
+        "/dashboard/organization", params={"organization_id": other.organization_id}
+    )
+    assert profile.status_code == 200
+    assert "Profile &lt;reader&gt;" in profile.text
+    assert "Profile <reader>" not in profile.text
+    assert "North" in profile.text
+    assert "South" not in profile.text
+    assert member.client.get("/dashboard/members").status_code == 403

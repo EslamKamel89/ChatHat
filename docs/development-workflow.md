@@ -8,6 +8,21 @@ Ask “Implement P03-I01 with P03-T01” to have Codex prepare the first checkpo
 
 Read [AGENTS.md](../AGENTS.md) first. Use the [specification](chathat-spec.md) for behavior, the [implementation plan](chathat-implementation-plan.md) for order, and the relevant [tracker and notes](progress-documentation/) for recorded evidence. Query [the map](../CODEBASE_MAP.json) by path and responsibility, then verify declarations, callers and tests in the checkout. Resolve material conflicts before dependent work.
 
+## Feature completion
+
+At checkpoint planning, identify the intended actor, where they start in the UI, what they do and what outcome they should see. Include these in the implementation and paired test scope even when the plan only names a backend operation.
+
+Backend and UI work may span reviewed batches within one step. After backend approval, continue with the connected UI. Keep the feature open if any part is missing or blocked.
+
+Before closing the step, verify all of the following.
+
+- The intended user can reach the feature through normal navigation and complete the action without calling the API manually.
+- The UI shows the actual result and handles relevant empty, loading, validation, permission and failure states.
+- Automated tests cover the connected workflow and relevant failures. Verify the rendered UI in a browser, including client-side interactions. Record the observed result alongside the test evidence.
+- The server enforces permissions and tenant isolation independently of visible controls.
+
+For internal infrastructure with no user action, verify the behavior through its consumer or operational checks. If a background job serves a user-facing feature, include the relevant status and outcome in that feature’s UI.
+
 ## Who owns what
 
 | Discussion | Responsibility |

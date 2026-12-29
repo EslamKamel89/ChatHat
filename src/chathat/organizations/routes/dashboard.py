@@ -13,19 +13,24 @@ from chathat.auth.dependencies.request import require_auth_request_header
 from chathat.auth.models.user import User
 from chathat.auth.services.authentication import csrf_token
 from chathat.core.dependencies.database import SessionDependency
+from chathat.core.dependencies.state import AppStateDependency
 from chathat.core.dependencies.request import require_json
 from chathat.organizations.dependencies.rbac import (
+    CurrentOrganization,
+    CurrentRole,
     MemberReader,
+    OwnerIdentity,
     OwnerWriteIdentity,
     has_permission,
 )
+from chathat.organizations.models.role import Role
 from chathat.organizations.schemas.invitations import InvitationAcceptance
 from chathat.organizations.schemas.rbac import Permission
 from chathat.organizations.services.invitations import (
     accept_invitation,
     issue_invitation,
 )
-from chathat.organizations.services.tenant_queries import tenant_users
+from chathat.organizations.services.tenant_queries import assignable_roles, tenant_users
 
 router = APIRouter()
 templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
@@ -66,13 +71,17 @@ async def landing_page(
 
 
 @router.get("/sign-in", response_class=HTMLResponse)
-async def sign_in_page(request: Request) -> HTMLResponse:
-    return interactive_page(request, "sign_in.html")
+async def sign_in_page(request: Request, state: AppStateDependency) -> HTMLResponse:
+    return interactive_page(
+        request, "sign_in.html", google_enabled=bool(state.config.google_client_id)
+    )
 
 
 @router.get("/register", response_class=HTMLResponse)
-async def register_page(request: Request) -> HTMLResponse:
-    return interactive_page(request, "register.html")
+async def register_page(request: Request, state: AppStateDependency) -> HTMLResponse:
+    return interactive_page(
+        request, "register.html", google_enabled=bool(state.config.google_client_id)
+    )
 
 
 @router.get("/invitations/accept", response_class=HTMLResponse)
@@ -82,15 +91,16 @@ async def invitation_page(request: Request) -> HTMLResponse:
 
 @router.get("/dashboard/view", response_class=HTMLResponse)
 async def dashboard_page(
-    request: Request, identity: IdentityDependency, session: SessionDependency
+    request: Request, identity: IdentityDependency, role: CurrentRole
 ) -> HTMLResponse:
     return interactive_page(
         request,
         "dashboard.html",
         email=identity.email,
         is_owner=identity.is_owner,
-        can_read_members=await has_permission(
-            identity, session, Permission.MEMBERS_READ
+        can_read_members=has_permission(identity, role, Permission.MEMBERS_READ),
+        can_read_organization=has_permission(
+            identity, role, Permission.ORGANIZATION_READ
         ),
         csrf=csrf_token(identity.token),
     )
@@ -137,3 +147,63 @@ async def redeem_invitation(
     if request.headers.get("HX-Request") == "true":
         response.headers["HX-Redirect"] = "/sign-in"
     return response
+
+
+@router.get("/dashboard/roles", response_class=HTMLResponse)
+async def roles_page(
+    request: Request, identity: OwnerIdentity, session: SessionDependency
+) -> HTMLResponse:
+    roles = await session.exec(
+        assignable_roles(identity).order_by(col(Role.name), col(Role.id))
+    )
+    members = await session.exec(
+        tenant_users(identity)
+        .where(col(User.is_owner).is_(False))
+        .order_by(col(User.email))
+    )
+    return interactive_page(
+        request,
+        "roles.html",
+        roles=roles.all(),
+        members=members.all(),
+        permissions={
+            Permission.ORGANIZATION_READ: "View organization profile",
+            Permission.MEMBERS_READ: "View members",
+        },
+        csrf=csrf_token(identity.token),
+    )
+
+
+@router.get("/dashboard/account", response_class=HTMLResponse)
+async def account_page(
+    request: Request, identity: IdentityDependency, state: AppStateDependency
+) -> HTMLResponse:
+    return interactive_page(
+        request,
+        "account.html",
+        email=identity.email,
+        google_enabled=bool(state.config.google_client_id),
+        google_linked=identity.google_linked,
+        csrf=csrf_token(identity.token),
+    )
+
+
+@router.get("/dashboard/organization", response_class=HTMLResponse)
+async def organization_page(
+    request: Request,
+    organization: CurrentOrganization,
+    identity: IdentityDependency,
+    role: CurrentRole,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "organization.html",
+        {
+            "organization": organization,
+            "email": identity.email,
+            "is_owner": identity.is_owner,
+            "role_name": role.name if role else None,
+            "can_read_members": has_permission(identity, role, Permission.MEMBERS_READ),
+        },
+        headers=PAGE_HEADERS,
+    )

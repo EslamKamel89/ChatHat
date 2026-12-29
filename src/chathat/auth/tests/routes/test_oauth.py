@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from fastapi.testclient import TestClient
-from httpx2 import MockTransport, Request, Response
+from httpx2 import ConnectError, MockTransport, Request, Response
 from joserfc import jwt
 from joserfc.jwk import RSAKey
 from pydantic import SecretStr
@@ -34,6 +34,7 @@ SESSION_COOKIE = "__Host-chathat_session"
 OWNER_EMAIL = "owner@example.com"
 CREDENTIALS = {"email": OWNER_EMAIL, "password": "fictional test password"}
 REQUEST_HEADERS = {"X-ChatHat-Request": "1"}
+HTML_HEADERS = {"Accept": "text/html"}
 
 
 @dataclass
@@ -133,10 +134,10 @@ def client(migrated_url: URL, google: GoogleStub) -> Iterator[TestClient]:
         yield browser
 
 
-def start_sign_in(client: TestClient, name: str = "North Studio") -> str:
+def start_sign_in(client: TestClient, name: str | None = "North Studio") -> str:
     response = client.get(
         "/auth/google/start",
-        params={"organization_name": name},
+        params={"organization_name": name} if name is not None else {},
         follow_redirects=False,
     )
     assert response.status_code == 302
@@ -336,3 +337,326 @@ def test_google_link_requires_original_dashboard_session(
         )
         == 0
     )
+
+
+def test_google_pages_register_then_return(
+    client: TestClient, google: GoogleStub, migrated_url: URL
+) -> None:
+    page = client.get("/register")
+    assert 'hx-post="/auth/google/register"' in page.text
+    assert 'hx-params="organization_name"' in page.text
+    assert 'href="/auth/google/start"' in client.get("/sign-in").text
+    form = {"organization_name": "  Northstar  "}
+    assert client.post("/auth/google/register", data=form).status_code == 403
+    for name in ("   ", "x" * 201):
+        invalid = {"organization_name": name}
+        start = client.get("/auth/google/start", params=invalid, headers=HTML_HEADERS)
+        assert start.status_code == 422
+        registration = client.post(
+            "/auth/google/register", headers=REQUEST_HEADERS, data=invalid
+        )
+        assert registration.status_code == 422
+
+    started = client.post(
+        "/auth/google/register",
+        headers={**REQUEST_HEADERS, "HX-Request": "true"},
+        data=form,
+    )
+    assert started.status_code == 204
+    assert started.headers["cache-control"] == "no-store"
+    location = started.headers["HX-Redirect"]
+    assert "Northstar" not in location
+    page = client.get(
+        CALLBACK, params=callback_params(location, google), headers=HTML_HEADERS
+    )
+    assert page.url.path == "/dashboard/view"
+    assert OWNER_EMAIL in page.text
+    assert (
+        asyncio.run(scalar(migrated_url, "SELECT name FROM organizations"))
+        == "Northstar"
+    )
+    first = client.get("/dashboard").json()
+    assert first["is_owner"] is True
+    client.cookies.clear()
+
+    page = client.get(
+        CALLBACK,
+        params=callback_params(start_sign_in(client, name=None), google),
+        headers=HTML_HEADERS,
+    )
+    assert page.url.path == "/dashboard/view"
+    assert client.get("/dashboard").json()["user_id"] == first["user_id"]
+    assert asyncio.run(scalar(migrated_url, "SELECT count(*) FROM organizations")) == 1
+
+
+def test_google_browser_errors_do_not_create_accounts(
+    client: TestClient, google: GoogleStub, migrated_url: URL
+) -> None:
+    params = callback_params(start_sign_in(client, name=None), google)
+    unlinked = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert unlinked.url.path == "/sign-in"
+    assert "isn’t linked" in unlinked.text
+    assert 'href="/register"' in unlinked.text
+    assert asyncio.run(scalar(migrated_url, "SELECT count(*) FROM organizations")) == 0
+
+    params = callback_params(start_sign_in(client), google)
+    canceled = client.get(
+        CALLBACK,
+        params={
+            "state": params["state"],
+            "error": "access_denied",
+            "error_description": "private-provider-message",
+        },
+        headers=HTML_HEADERS,
+    )
+    assert "didn’t finish" in canceled.text
+    assert "private-provider-message" not in canceled.text
+    assert google.exchanges == 1
+    assert client.get(CALLBACK, params=params).status_code == 400
+    assert SESSION_COOKIE not in client.cookies
+
+    register_owner(client)
+    client.cookies.clear()
+    conflict = client.get(
+        CALLBACK,
+        params=callback_params(start_sign_in(client), google),
+        headers=HTML_HEADERS,
+    )
+    assert "original method" in conflict.text
+    assert SESSION_COOKIE not in client.cookies
+    assert asyncio.run(scalar(migrated_url, "SELECT count(*) FROM organizations")) == 1
+
+
+def test_google_controls_hidden_without_configuration() -> None:
+    config = Config(
+        environment="test",
+        database_url=None,
+        google_client_id="",
+        google_client_secret=SecretStr(""),
+        google_redirect_uri="",
+        google_oauth_cookie_key=SecretStr(""),
+    )
+    with TestClient(create_app(config=config)) as browser:
+        for path in ("/register", "/sign-in?google_error=conflict"):
+            page = browser.get(path)
+            assert page.status_code == 200
+            assert "/auth/google/" not in page.text
+            assert "original method" not in page.text
+            assert 'type="password"' in page.text
+        assert browser.get("/auth/google/start").status_code == 404
+        assert browser.post("/auth/google/register").status_code == 404
+
+
+def test_google_outage_leaves_password_sign_in_available(
+    client: TestClient, google: GoogleStub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unavailable(request: Request) -> Response:
+        raise ConnectError("private-network-detail", request=request)
+
+    monkeypatch.setattr(google, "respond", unavailable)
+    page = client.get("/auth/google/start", headers=HTML_HEADERS)
+    assert page.url.path == "/sign-in"
+    assert "Google sign-in is unavailable" in page.text
+    assert 'hx-post="/auth/login"' in page.text
+    assert "private-network-detail" not in page.text
+    registration = client.post(
+        "/auth/google/register",
+        headers=REQUEST_HEADERS,
+        data={"organization_name": "Northstar"},
+    )
+    assert registration.status_code == 502
+    assert "HX-Redirect" not in registration.headers
+    assert SESSION_COOKIE not in client.cookies
+
+
+def test_settings_link_and_return_to_same_account(
+    client: TestClient, google: GoogleStub, migrated_url: URL
+) -> None:
+    settings = "/dashboard/account"
+    assert client.get(settings).status_code == 401
+    assert client.post("/auth/google/link").status_code == 401
+    owner = register_owner(client)
+    original = client.cookies[SESSION_COOKIE]
+    assert f'href="{settings}"' in client.get("/dashboard/view").text
+    page = client.get(settings)
+    assert page.headers["cache-control"] == "no-store"
+    assert OWNER_EMAIL in page.text
+    assert "Not connected" in page.text
+    assert 'hx-post="/auth/google/link"' in page.text
+    assert owner["csrf_token"] in page.text
+    assert (
+        client.post(
+            "/auth/google/link",
+            headers={"HX-Request": "true", "X-CSRF-Token": "invalid"},
+        ).status_code
+        == 403
+    )
+
+    headers = {"HX-Request": "true", "X-CSRF-Token": str(owner["csrf_token"])}
+    start = client.post("/auth/google/link", headers=headers)
+    assert start.status_code == 204
+    assert start.headers["cache-control"] == "no-store"
+    params = callback_params(start.headers["HX-Redirect"], google)
+    linked = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert linked.url.path == settings
+    assert "Connected" in linked.text
+    assert "/auth/google/link" not in linked.text
+    assert google.subject not in linked.text
+    assert client.cookies[SESSION_COOKIE] == original
+    assert asyncio.run(scalar(migrated_url, "SELECT count(*) FROM auth_sessions")) == 1
+    assert client.get(CALLBACK, params=params).status_code == 400
+
+    assert client.post("/auth/logout", headers=headers).status_code == 204
+    params = callback_params(start_sign_in(client, name=None), google)
+    assert (
+        client.get(CALLBACK, params=params, follow_redirects=False).status_code == 303
+    )
+    assert client.get("/dashboard").json()["user_id"] == owner["user_id"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "message", "expected_exchanges"),
+    [
+        ("cancel", "didn’t finish", 0),
+        ("mismatch", "emails match", 1),
+        ("session", "session changed", 0),
+    ],
+)
+def test_settings_link_failures_preserve_account(
+    client: TestClient,
+    google: GoogleStub,
+    migrated_url: URL,
+    failure: str,
+    message: str,
+    expected_exchanges: int,
+) -> None:
+    owner = register_owner(client)
+    original = client.cookies[SESSION_COOKIE]
+    headers = {"HX-Request": "true", "X-CSRF-Token": str(owner["csrf_token"])}
+    google.email = "different@example.com"
+    link = client.post("/auth/google/link", headers=headers)
+    params = callback_params(link.headers["HX-Redirect"], google)
+    if failure == "cancel":
+        params = {"state": params["state"], "error": "access_denied"}
+    elif failure == "session":
+        assert client.post("/auth/logout", headers=headers).status_code == 204
+
+    page = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert message in " ".join(page.text.split())
+    assert google.email not in page.text
+    if failure == "session":
+        assert page.url.path == "/sign-in"
+        assert SESSION_COOKIE not in client.cookies
+    else:
+        assert page.url.path == "/dashboard/account"
+        assert "Not connected" in page.text
+        assert client.cookies[SESSION_COOKIE] == original
+    assert google.exchanges == expected_exchanges
+    linked = "SELECT count(*) FROM users WHERE google_sub IS NOT NULL"
+    assert asyncio.run(scalar(migrated_url, linked)) == 0
+
+
+def test_google_subject_cannot_move_between_workspaces(
+    client: TestClient, google: GoogleStub, migrated_url: URL
+) -> None:
+    google.email = "other@example.com"
+    params = callback_params(start_sign_in(client, "Other workspace"), google)
+    assert (
+        client.get(CALLBACK, params=params, follow_redirects=False).status_code == 303
+    )
+    first = client.get("/dashboard").json()
+    client.cookies.clear()
+
+    owner = register_owner(client)
+    assert owner["organization_id"] != first["organization_id"]
+    # Even a newly verified matching email cannot transfer an existing Google subject.
+    google.email = OWNER_EMAIL
+    start = client.post(
+        "/auth/google/link",
+        headers={"HX-Request": "true", "X-CSRF-Token": str(owner["csrf_token"])},
+    )
+    page = client.get(
+        CALLBACK,
+        params=callback_params(start.headers["HX-Redirect"], google),
+        headers=HTML_HEADERS,
+    )
+    assert page.url.path == "/dashboard/account"
+    assert "Not connected" in page.text
+    assert "other@example.com" not in page.text
+    assert client.get("/dashboard").json()["user_id"] == owner["user_id"]
+    assert (
+        asyncio.run(
+            scalar(migrated_url, "SELECT id FROM users WHERE google_sub IS NOT NULL")
+        )
+        == first["user_id"]
+    )
+
+
+def test_member_google_link_and_sign_in_preserve_workspace_access(
+    client: TestClient, google: GoogleStub, migrated_url: URL
+) -> None:
+    owner = register_owner(client)
+    asyncio.run(
+        execute(
+            migrated_url,
+            "INSERT INTO users (organization_id, email, password_hash, is_owner) "
+            "SELECT organization_id, 'member@example.com', password_hash, false "
+            "FROM users WHERE email = 'owner@example.com'",
+        )
+    )
+    google.email = "member@example.com"
+    login = client.post(
+        "/auth/login",
+        headers=REQUEST_HEADERS,
+        json={**CREDENTIALS, "email": google.email},
+    )
+    assert login.status_code == 200
+    member = login.json()
+    headers = {"HX-Request": "true", "X-CSRF-Token": member["csrf_token"]}
+    start = client.post("/auth/google/link", headers=headers)
+    assert start.status_code == 204
+    params = callback_params(start.headers["HX-Redirect"], google)
+    settings = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert settings.url.path == "/dashboard/account"
+    assert "Connected" in settings.text
+    assert client.post("/auth/logout", headers=headers).status_code == 204
+
+    params = callback_params(start_sign_in(client, name=None), google)
+    page = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert page.url.path == "/dashboard/view"
+    returned = client.get("/dashboard").json()
+    assert returned["user_id"] == member["user_id"]
+    assert returned["organization_id"] == owner["organization_id"]
+    assert returned["is_owner"] is False
+    for path in ("/dashboard/organization", "/dashboard/roles", "/dashboard/members"):
+        assert path not in page.text
+        assert client.get(path).status_code == 403
+
+
+def test_link_exchange_outage_consumes_state_and_allows_retry(
+    client: TestClient, google: GoogleStub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = register_owner(client)
+    original = client.cookies[SESSION_COOKIE]
+    headers = {"HX-Request": "true", "X-CSRF-Token": str(owner["csrf_token"])}
+    start = client.post("/auth/google/link", headers=headers)
+    params = callback_params(start.headers["HX-Redirect"], google)
+
+    def unavailable(request: Request) -> Response:
+        raise ConnectError("private-provider-detail", request=request)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(google, "respond", unavailable)
+        page = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert page.url.path == "/dashboard/account"
+    assert "Google is unavailable" in page.text
+    assert "private-provider-detail" not in page.text
+    assert "Not connected" in page.text
+    assert client.cookies[SESSION_COOKIE] == original
+    assert client.get(CALLBACK, params=params).status_code == 400
+
+    retry = client.post("/auth/google/link", headers=headers)
+    params = callback_params(retry.headers["HX-Redirect"], google)
+    linked = client.get(CALLBACK, params=params, headers=HTML_HEADERS)
+    assert "Connected" in linked.text
+    assert client.cookies[SESSION_COOKIE] == original
