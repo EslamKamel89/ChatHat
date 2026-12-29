@@ -4,9 +4,9 @@ Ask “Walk me through Part 4 using walk-unstaged.” Cover one part per session
 
 ## Phase 01 · From startup to the first request
 
-- [x] **Part 1. Is ChatHat ready?** Follow [Compose](../../../compose.dev.yaml#L12) into [create_app](../../../src/chathat/main.py#L15), settings, database setup and [lifespan](../../../src/chathat/core/application/lifespan.py#L12). Send GET /health through [Nginx](../../../nginx/default.conf#L17). Pause in [health](../../../src/chathat/core/routes/health.py#L15) on the started flag. What does a successful response prove?
+- [x] **Part 1. Is ChatHat ready?** Follow [Compose](../../../compose.dev.yaml#L12) into [create_app](../../../src/chathat/main.py#L15), settings, database setup and [lifespan](../../../src/chathat/core/application/lifespan.py#L13). Follow [shared role seeding](../../../src/chathat/organizations/database/seed.py#L9) before readiness. Send GET /health through [Nginx](../../../nginx/default.conf#L17). Pause in [health](../../../src/chathat/core/routes/health.py#L15) on the started flag. What does a successful response prove?
 
-  For context as needed, see how [Alembic builds the schema](../../../migrations/env.py#L88) and [CI runs pytest](../../../.github/workflows/ci.yml#L33).
+  For context as needed, see how [Alembic builds the schema](../../../migrations/env.py#L88) and [CI runs pytest](../../../.github/workflows/ci.yml#L35).
 
 ## Phase 02 · Follow one organization
 

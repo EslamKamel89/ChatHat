@@ -40,7 +40,8 @@ class Scenario:
     other: Actor
     member: Actor
     anonymous: TestClient
-    shared_id: int
+    directory_role_id: int
+    profile_role_id: int
 
 
 @pytest.fixture
@@ -89,16 +90,19 @@ def scenario() -> Iterator[Scenario]:
                 "FROM users WHERE email = 'owner@example.com'",
             )
         )
-        shared_id = asyncio.run(
-            scalar(
-                url,
-                """INSERT INTO roles (name, permissions)
-                   VALUES ('Reader', '["members.read"]') RETURNING id""",
-            )
-        )
-        assert isinstance(shared_id, int)
+        catalog = owner.client.get(ROLES)
+        assert catalog.status_code == 200
+        shared = {
+            role["name"]: role["id"] for role in catalog.json() if role["scope_id"] == 0
+        }
         yield Scenario(
-            url, owner, other, sign_in("member@example.com"), browser(), shared_id
+            url,
+            owner,
+            other,
+            sign_in("member@example.com"),
+            browser(),
+            directory_role_id=shared["Member directory reader"],
+            profile_role_id=shared["Organization profile reader"],
         )
 
 
@@ -128,7 +132,8 @@ def test_permission_matrix_and_live_revocation(scenario: Scenario) -> None:
     catalog = owner.client.get(ROLES)
     assert catalog.status_code == 200
     assert {row["id"]: row["scope_id"] for row in catalog.json()} == {
-        scenario.shared_id: 0,
+        scenario.directory_role_id: 0,
+        scenario.profile_role_id: 0,
         custom_id: owner.organization_id,
     }
     assert (
@@ -158,7 +163,9 @@ def test_permission_matrix_and_live_revocation(scenario: Scenario) -> None:
     for _ in range(2):
         assert (
             owner.client.put(
-                assignment, json={"role_id": scenario.shared_id}, headers=owner.csrf
+                assignment,
+                json={"role_id": scenario.directory_role_id},
+                headers=owner.csrf,
             ).status_code
             == 204
         )
@@ -215,7 +222,7 @@ def test_shared_role_is_protected_and_members_cannot_escalate(
     assert (
         member.client.put(
             assignment_path(member),
-            json={"role_id": scenario.shared_id},
+            json={"role_id": scenario.directory_role_id},
             headers=member.csrf,
         ).status_code
         == 403
@@ -223,14 +230,14 @@ def test_shared_role_is_protected_and_members_cannot_escalate(
     assert (
         owner.client.put(
             assignment_path(owner),
-            json={"role_id": scenario.shared_id},
+            json={"role_id": scenario.directory_role_id},
             headers=owner.csrf,
         ).status_code
         == 409
     )
     assert (
         owner.client.put(
-            f"{ROLES}/{scenario.shared_id}/permissions",
+            f"{ROLES}/{scenario.directory_role_id}/permissions",
             json={"permissions": []},
             headers=owner.csrf,
         ).status_code
@@ -249,7 +256,10 @@ def test_foreign_and_forged_scope_are_rejected(scenario: Scenario) -> None:
     foreign_role = create_role(other, ["members.read"])
     assignment = assignment_path(member)
     assert other.client.get(ME).json() == {"id": other.organization_id, "name": "South"}
-    assert {row["id"] for row in owner.client.get(ROLES).json()} == {scenario.shared_id}
+    assert {row["id"] for row in owner.client.get(ROLES).json()} == {
+        scenario.directory_role_id,
+        scenario.profile_role_id,
+    }
     assert (
         owner.client.put(
             assignment_path(other), json={"role_id": None}, headers=owner.csrf
@@ -321,23 +331,33 @@ def test_owner_role_management_page(scenario: Scenario) -> None:
     assert f'hx-put="{assignment_path(member)}"' in html
     assert f'hx-post="{ROLES}"' in html
     assert f'hx-put="{ROLES}/{role}/permissions"' in html
-    assert f"{ROLES}/{scenario.shared_id}/permissions" not in html
-    assert f'value="{scenario.shared_id}"' in html
+    assert f"{ROLES}/{scenario.directory_role_id}/permissions" not in html
+    assert f'value="{scenario.directory_role_id}"' in html
     assert f'value="{foreign}"' not in html
+    assert "Member directory reader" in html
+    assert "Organization profile reader" in html
     assert "Shared · read only" in html
     assert "View organization profile" in html
     assert "View members" in html
     assert owner.csrf["X-CSRF-Token"] in html
-    for selected, expected_status in ((role, 200), (None, 403)):
+    for selected, directory, profile in (
+        (role, 200, 403),
+        (scenario.directory_role_id, 200, 403),
+        (scenario.profile_role_id, 403, 200),
+        (None, 403, 403),
+    ):
         saved = owner.client.put(
             assignment_path(member), json={"role_id": selected}, headers=owner.csrf
         )
         assert saved.status_code == 204
         refreshed = owner.client.get(page).text
-        assert (f'value="{role}" selected' in " ".join(refreshed.split())) == (
-            selected is not None
-        )
-        assert member.client.get("/dashboard/members").status_code == expected_status
+        options = " ".join(refreshed.split())
+        if selected is not None:
+            assert f'value="{selected}" selected' in options
+        else:
+            assert " selected" not in options
+        assert member.client.get("/dashboard/members").status_code == directory
+        assert member.client.get("/dashboard/organization").status_code == profile
 
 
 def test_organization_profile_uses_only_the_signed_in_tenant(

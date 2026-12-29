@@ -21,7 +21,8 @@ chathat_db() {
 ## Start the development stack
 
 ```bash
-chathat_dev up --build -d
+chathat_dev run --rm --build api python -m alembic upgrade head
+chathat_dev up --build -d --wait
 chathat_dev ps
 ```
 
@@ -56,6 +57,10 @@ chathat_db heads
 ```
 
 ### Apply pending migrations
+
+The API seeds shared roles before readiness. If the API cannot start because
+the schema is missing, repeat the one-off migration and startup commands above.
+With a running API, use the following command.
 
 ```bash
 chathat_db upgrade head

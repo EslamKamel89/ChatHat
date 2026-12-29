@@ -115,7 +115,7 @@ git ls-files --others --exclude-standard
 
 Require object type `tree`. Reconcile the initial inventory. Inspect actual callers, tests, map and documentation. Trace a permitted operation and a denied or failed one. Return findings with location, impact and required evidence. Conclude **Accepted**, **Corrections required**, **Verification pending** or **Decision required**. Send fixes back through the batch loop with the same tree and repeat independent review.
 
-After acceptance, prepare a new baseline for the next checkpoint. At step end review the cumulative scoped delta against HEAD, excluding pre-existing work. Verify paired coverage and full results. Have the developer explain where to diagnose a failure and change the rule. Obtain section acceptance. Propose tracker and notes updates and apply only when authorized. On explicit request the main discussion commits the accepted step once, protecting unrelated staged work. Tags for accepted sections or phases require separate authorization, as does pushing.
+After acceptance, prepare a new baseline for the next checkpoint. At step end review the cumulative scoped delta against HEAD, excluding pre-existing work. Verify paired coverage and full results. Have the developer explain where to diagnose a failure and change the rule. Obtain section acceptance. Propose tracker and notes updates and apply only when authorized. When syncing accepted changes, the main discussion commits the scoped work and pushes it without separate confirmation. Protect unrelated staged work. Tags for accepted sections or phases require separate authorization.
 
 ## 08–09 · Change chats without losing the review state
 

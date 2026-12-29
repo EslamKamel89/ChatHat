@@ -60,7 +60,7 @@
     "summary": "Example development environment variables for database, pgAdmin, and optional Google sign-in."
   },
   ".github/workflows/ci.yml": {
-    "summary": "Validates and starts the CI Compose stack, checks Nginx, runs lint, type checks and pytest, uploads diagnostics, and tears down the stack."
+    "summary": "Validates Compose, migrates the CI database, starts the stack, checks Nginx, runs lint, type checks and pytest, uploads diagnostics, and tears down the stack."
   },
   ".gitignore": {
     "summary": "Excludes dependencies, generated artifacts, local configuration, secrets, and runtime data from Git."
@@ -72,10 +72,10 @@
     "summary": "Repository instructions for end-to-end feature completion, formatting, frontend conventions, developer review, safe verification and index maintenance."
   },
   "README.md": {
-    "summary": "Project setup, dashboard navigation, Google account flows, role management, frontend conventions and verification commands."
+    "summary": "Project setup, startup seeding, dashboard navigation, Google account flows, role management, frontend conventions and verification commands."
   },
   "commands.md": {
-    "summary": "Bash helpers and examples for development Compose services, Black and Jinja formatting, pytest and Alembic."
+    "summary": "Bash helpers and examples for development Compose services, pre-start migrations, Black and Jinja formatting, pytest and Alembic."
   },
   "compose.ci.yaml": {
     "summary": "Clears the development API source bind mount so CI exercises source packaged in the image."
@@ -113,12 +113,12 @@
     "namespace": "chathat.core"
   },
   "src/chathat/core/application/lifespan.py": {
-    "summary": "Application lifespan managing readiness and creating and disposing the optional database engine.",
+    "summary": "Manages the database engine and commits startup seeds before marking the application ready.",
     "namespace": "chathat.core.application.lifespan",
     "functions": [
       {
         "name": "lifespan",
-        "summary": "Sets the startup flag and clears it in finally before awaiting disposal of an optional database engine.",
+        "summary": "Seeds configured databases in one transaction and restores the initial state on failure or shutdown.",
         "async": true,
         "parameters": [
           {
@@ -391,7 +391,13 @@
     "functions": [
       {
         "name": "app",
-        "summary": "Provides a fresh application instance to each test.",
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          }
+        ],
+        "returns": "FastAPI",
         "decorators": [
           "pytest.fixture"
         ]
@@ -801,6 +807,23 @@
       }
     ]
   },
+  "src/chathat/core/database/seed.py": {
+    "summary": "Coordinates system seeds in the caller\u2019s database transaction.",
+    "namespace": "chathat.core.database.seed",
+    "functions": [
+      {
+        "name": "seed_system_data",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
   "src/chathat/core/database/sessions.py": {
     "summary": "Database resource container and lazy async engine/session factory with bounded pooling, pre-ping, hidden SQL parameters, and retained loaded attributes after commit.",
     "namespace": "chathat.core.database.sessions",
@@ -1013,7 +1036,7 @@
     ]
   },
   "src/chathat/core/tests/database/test_database.py": {
-    "summary": "Database fixtures and tests for target guards, cleanup, migrations, constraints, rollback, reconnection, actual test-container restart persistence, request sessions, and lifespan closure.",
+    "summary": "Database fixtures and tests for target guards, cleanup, migrations, constraints, rollback, reconnection, actual test-container restart persistence, request sessions, startup seeding and lifespan closure.",
     "namespace": "chathat.core.tests.database.test_database",
     "functions": [
       {
@@ -1150,6 +1173,71 @@
           {
             "name": "head_revision",
             "type": "str"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "database_config",
+        "parameters": [
+          {
+            "name": "url",
+            "type": "URL"
+          }
+        ],
+        "returns": "Config"
+      },
+      {
+        "name": "run_startup",
+        "async": true,
+        "parameters": [
+          {
+            "name": "config",
+            "type": "Config"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_concurrent_startup_seeds_shared_roles_once",
+        "parameters": [
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_startup_preserves_existing_roles",
+        "parameters": [
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_seed_failure_rolls_back_before_readiness",
+        "parameters": [
+          {
+            "name": "migrated_url",
+            "type": "URL"
+          },
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_unmigrated_database_blocks_startup",
+        "parameters": [
+          {
+            "name": "database_url",
+            "type": "URL"
           }
         ],
         "returns": "None"
@@ -1459,6 +1547,27 @@
             "type": "int | None"
           }
         ]
+      }
+    ]
+  },
+  "src/chathat/organizations/database/__init__.py": {
+    "summary": "Marks the organization database package.",
+    "namespace": "chathat.organizations.database"
+  },
+  "src/chathat/organizations/database/seed.py": {
+    "summary": "Inserts missing shared directory and organization profile reader roles by scope and name.",
+    "namespace": "chathat.organizations.database.seed",
+    "functions": [
+      {
+        "name": "seed_shared_roles",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          }
+        ],
+        "returns": "None"
       }
     ]
   },
@@ -2062,7 +2171,7 @@
     ]
   },
   "src/chathat/organizations/tests/routes/test_rbac.py": {
-    "summary": "Tests role management, profile and directory permissions, live revocation and tenant isolation against disposable PostgreSQL.",
+    "summary": "Tests role management, seeded profile and directory grants, live revocation and tenant isolation against disposable PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_rbac",
     "functions": [
       {
@@ -2215,7 +2324,11 @@
             "type": "TestClient"
           },
           {
-            "name": "shared_id",
+            "name": "directory_role_id",
+            "type": "int"
+          },
+          {
+            "name": "profile_role_id",
             "type": "int"
           }
         ]
@@ -2646,7 +2759,7 @@
     "namespace": "chathat.auth.tests.routes"
   },
   "src/chathat/auth/tests/routes/test_sessions.py": {
-    "summary": "Exercises password authentication, session cookies, CSRF, revocation, and expiry through the API with disposable PostgreSQL databases.",
+    "summary": "Tests password authentication, session cookies, CSRF, expiry, revocation and guest dashboard navigation with disposable PostgreSQL databases.",
     "namespace": "chathat.auth.tests.routes.test_sessions",
     "functions": [
       {
@@ -2757,6 +2870,33 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "test_guest_dashboard_navigation",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_guest_requests_keep_unauthorized_response",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
+          {
+            "name": "cookie",
+            "type": "str | None"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
       },
       {
         "name": "test_expired_session_is_rejected_with_cookie_still_present",
@@ -3134,7 +3274,7 @@
     ]
   },
   "src/chathat/auth/dependencies/identity.py": {
-    "summary": "Resolves active dashboard identities and Google connection status from the session user.",
+    "summary": "Resolves dashboard identities and redirects unauthenticated dashboard page navigation to sign-in.",
     "namespace": "chathat.auth.dependencies.identity",
     "functions": [
       {
@@ -3185,6 +3325,16 @@
           }
         ],
         "returns": "Identity"
+      },
+      {
+        "name": "sign_in_required",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "HTTPException"
       }
     ],
     "classes": [

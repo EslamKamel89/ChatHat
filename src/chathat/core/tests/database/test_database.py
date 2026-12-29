@@ -9,9 +9,11 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import event, text
 from sqlalchemy.engine import URL
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from chathat.core.application.state import get_app_state
+from chathat.core.database.seed import seed_system_data
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.settings.config import Config
 from chathat.core.tests.database.support import (
@@ -24,6 +26,7 @@ from chathat.core.tests.database.support import (
     require_test_url,
     restart_test_database,
     scalar,
+    target_connection,
 )
 from chathat.main import create_app
 
@@ -281,21 +284,103 @@ def test_committed_data_survives_test_database_container_restart(
     asyncio.run(scenario())
 
 
+def database_config(url: URL) -> Config:
+    require_test_url(url)
+    return Config(
+        environment="test",
+        database_url=SecretStr(url.render_as_string(hide_password=False)),
+        google_client_id="",
+        google_client_secret=SecretStr(""),
+        google_redirect_uri="",
+        google_oauth_cookie_key=SecretStr(""),
+    )
+
+
+async def run_startup(config: Config) -> None:
+    app = create_app(config=config)
+    async with app.router.lifespan_context(app):
+        assert app.state.started
+
+
+def test_concurrent_startup_seeds_shared_roles_once(migrated_url: URL) -> None:
+    config = database_config(migrated_url)
+
+    async def scenario() -> None:
+        await asyncio.gather(run_startup(config), run_startup(config))
+        async with target_connection(migrated_url) as connection:
+            query = "SELECT id, scope_id, name, permissions FROM roles ORDER BY name"
+            roles = await connection.fetch(query)
+            assert [
+                (row["scope_id"], row["name"], row["permissions"]) for row in roles
+            ] == [
+                (0, "Member directory reader", '["members.read"]'),
+                (0, "Organization profile reader", '["organization.read"]'),
+            ]
+            await run_startup(config)
+            assert await connection.fetch(query) == roles
+
+    asyncio.run(scenario())
+
+
+def test_startup_preserves_existing_roles(migrated_url: URL) -> None:
+    async def scenario() -> None:
+        async with target_connection(migrated_url) as connection:
+            organization_id = await connection.fetchval(
+                "INSERT INTO organizations (name) VALUES ('Northstar') RETURNING id"
+            )
+            await connection.execute(
+                """
+                INSERT INTO roles (organization_id, name, permissions)
+                VALUES (NULL, 'Member directory reader', '[]'),
+                       ($1, 'Organization profile reader', '[]');
+                """,
+                organization_id,
+            )
+            await run_startup(database_config(migrated_url))
+            rows = await connection.fetch(
+                "SELECT scope_id, name, permissions FROM roles ORDER BY scope_id, name"
+            )
+            assert [tuple(row) for row in rows] == [
+                (0, "Member directory reader", "[]"),
+                (0, "Organization profile reader", '["organization.read"]'),
+                (organization_id, "Organization profile reader", "[]"),
+            ]
+
+    asyncio.run(scenario())
+
+
+def test_seed_failure_rolls_back_before_readiness(
+    migrated_url: URL, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = create_app(config=database_config(migrated_url))
+    initial = get_app_state(app)
+
+    async def fail_after_insert(session: AsyncSession) -> None:
+        await seed_system_data(session)
+        assert not getattr(app.state, "started", False)
+        raise RuntimeError("seed failed")
+
+    monkeypatch.setattr(
+        "chathat.core.application.lifespan.seed_system_data", fail_after_insert
+    )
+    with pytest.raises(RuntimeError, match="seed failed"), TestClient(app):
+        pytest.fail("Startup must fail")
+    assert app.state.started is False
+    assert get_app_state(app) is initial
+    assert asyncio.run(scalar(migrated_url, "SELECT count(*) FROM roles")) == 0
+
+
+def test_unmigrated_database_blocks_startup(database_url: URL) -> None:
+    app = create_app(config=database_config(database_url))
+    with pytest.raises(ProgrammingError), TestClient(app):
+        pytest.fail("Startup must fail without the roles table")
+    assert app.state.started is False
+
+
 def test_request_sessions_and_lifespan_cleanup(
     prepared_url: URL,
 ) -> None:
-    app = create_app(
-        config=Config(
-            environment="test",
-            debug=False,
-            secret_key=None,
-            database_url=SecretStr(prepared_url.render_as_string(hide_password=False)),
-            google_client_id="",
-            google_client_secret=SecretStr(""),
-            google_redirect_uri="",
-            google_oauth_cookie_key=SecretStr(""),
-        )
-    )
+    app = create_app(config=database_config(prepared_url))
     initial = get_app_state(app)
     assert initial.database is None
 

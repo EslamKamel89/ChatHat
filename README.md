@@ -41,7 +41,11 @@ Install Docker with Compose V2. On a fresh checkout, copy `.env.example` to `.en
 and set `CHATHAT_DB_PASSWORD` and `CHATHAT_PGADMIN_PASSWORD`. Use a URL-safe
 database password. Keep `.env` local.
 
+Apply migrations in a one-off API container before starting the server. The
+server needs the roles table to seed shared roles before it reports ready.
+
 ```sh
+docker compose -f compose.yaml -f compose.dev.yaml run --rm --build api python -m alembic upgrade head
 docker compose -f compose.yaml -f compose.dev.yaml up --build -d --wait
 curl --fail --silent --show-error http://127.0.0.1:8000/health
 ```
@@ -50,16 +54,21 @@ Nginx returns `{"status":"ok"}`. If you set `CHATHAT_DEV_PORT`, use that port.
 Python source changes reload the API. Rebuild after changing dependencies,
 migrations, or image-baked configuration.
 
-Apply and inspect migrations on the local development database:
+Inspect the applied revision on the local development database:
 
 ```sh
-docker compose -f compose.yaml -f compose.dev.yaml exec api python -m alembic upgrade head
 docker compose -f compose.yaml -f compose.dev.yaml exec api python -m alembic current
 ```
 
 Open `http://127.0.0.1:8000/` for the public home page. Choose Get started to
 create a workspace at `/register` or sign in at `/sign-in`. Signed-in users see a
 dashboard link instead.
+
+For guests and expired sessions, an HTML GET request to `/dashboard` or a
+path under `/dashboard/` receives a 303 redirect to `/sign-in`. HTMX requests
+and other requests requiring authentication receive HTTP 401 instead. Signed-in users who lack a required
+permission receive HTTP 403.
+
 Organization owners can create a 48-hour member or owner invitation and share
 the generated link directly with its recipient. The recipient sets a password
 and signs in with the invited email. The HTML dashboard lives at
@@ -119,7 +128,16 @@ and opening the profile directly returns HTTP 403.
 As an owner, open **Team dashboard → Members → Manage roles and permissions**
 (`/dashboard/roles`). Create a custom role and choose which permissions to grant.
 Editing its permissions affects every assigned member on their next request.
-Shared roles can be assigned but only workspace roles are editable.
+Only workspace roles are editable. Owners can also assign two shared roles.
+**Member directory reader** grants only `members.read`. **Organization profile
+reader** grants only `organization.read`. Each grant applies within the
+member’s own workspace. Startup never assigns roles to users.
+
+With a database configured, each API startup inserts missing shared roles in
+one transaction before readiness. PostgreSQL enforces uniqueness by scope and
+name, including during concurrent starts. Existing names and grants are left
+alone, including same-name workspace roles. Changing an existing shared role’s
+grants requires a separate migration. If seeding fails, startup stops.
 
 Under **Member access**, select a role and choose **Save role**. Choose **No role**
 to revoke the assignment. Owners always have full access. Each successful save

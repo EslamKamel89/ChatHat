@@ -49,7 +49,9 @@ def client(migrated_url: URL) -> Iterator[TestClient]:
         google_redirect_uri="",
         google_oauth_cookie_key=SecretStr(""),
     )
-    with TestClient(create_app(config=config), base_url="https://chathat.example") as browser:
+    with TestClient(
+        create_app(config=config), base_url="https://chathat.example"
+    ) as browser:
         yield browser
 
 
@@ -78,9 +80,7 @@ def test_register_and_login_issue_protected_session(client: TestClient) -> None:
     assert account["is_owner"] is True
 
     original_token = client.cookies[COOKIE_NAME]
-    logged_in = client.post(
-        "/auth/login", json=CREDENTIALS, headers=REQUEST_HEADERS
-    )
+    logged_in = client.post("/auth/login", json=CREDENTIALS, headers=REQUEST_HEADERS)
     assert logged_in.status_code == 200
 
     session = logged_in.json()
@@ -126,14 +126,15 @@ def test_register_and_login_issue_protected_session(client: TestClient) -> None:
 def test_invalid_credentials_return_generic_error(
     client: TestClient, credentials: dict[str, str]
 ) -> None:
-    assert client.post(
-        "/auth/register", json=REGISTRATION, headers=REQUEST_HEADERS
-    ).status_code == 201
+    assert (
+        client.post(
+            "/auth/register", json=REGISTRATION, headers=REQUEST_HEADERS
+        ).status_code
+        == 201
+    )
     client.cookies.clear()
 
-    response = client.post(
-        "/auth/login", json=credentials, headers=REQUEST_HEADERS
-    )
+    response = client.post("/auth/login", json=credentials, headers=REQUEST_HEADERS)
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Invalid email or password"}
@@ -197,6 +198,43 @@ def test_logout_requires_csrf_and_revokes_session(client: TestClient) -> None:
     assert client.get("/dashboard").status_code == 401
 
 
+def test_guest_dashboard_navigation(client: TestClient) -> None:
+    html = {"Accept": "text/html,application/xhtml+xml"}
+    for path in (
+        "/dashboard",
+        "/dashboard/view",
+        "/dashboard/account",
+        "/dashboard/roles",
+        "/dashboard/organization",
+    ):
+        response = client.get(path, headers=html, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/sign-in"
+        assert response.headers["cache-control"] == "no-store"
+
+    client.cookies.set(COOKIE_NAME, "malformed", domain="chathat.example", path="/")
+    page = client.get("/dashboard/view?next=https://example.org", headers=html)
+    assert page.url.path == "/sign-in"
+    assert page.status_code == 200
+    assert 'hx-post="/auth/login"' in page.text
+
+
+@pytest.mark.parametrize("cookie", [None, "malformed"])
+def test_guest_requests_keep_unauthorized_response(
+    client: TestClient, cookie: str | None
+) -> None:
+    if cookie:
+        client.cookies.set(COOKIE_NAME, cookie, domain="chathat.example", path="/")
+
+    html = {"Accept": "text/html"}
+    fragment = client.get("/dashboard/members", headers={**html, "HX-Request": "true"})
+    api = client.get("/dashboard/view", headers={"Accept": "application/json"})
+    assert fragment.status_code == 401
+    assert api.status_code == 401
+    assert client.post("/dashboard/invitations", headers=html).status_code == 401
+    assert client.get("/organizations/me", headers=html).status_code == 401
+
+
 def test_expired_session_is_rejected_with_cookie_still_present(
     client: TestClient, migrated_url: URL
 ) -> None:
@@ -218,6 +256,11 @@ def test_expired_session_is_rejected_with_cookie_still_present(
 
     assert client.cookies[COOKIE_NAME] == token
     assert client.get("/dashboard").status_code == 401
+    expired = client.get(
+        "/dashboard/view", headers={"Accept": "text/html"}, follow_redirects=False
+    )
+    assert expired.status_code == 303
+    assert expired.headers["location"] == "/sign-in"
 
 
 def test_concurrent_registration_keeps_only_one_account(

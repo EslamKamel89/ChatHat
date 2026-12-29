@@ -9,7 +9,8 @@ from chathat import main
 
 
 @pytest.fixture
-def app():
+def app(monkeypatch: pytest.MonkeyPatch) -> FastAPI:
+    monkeypatch.delenv("CHATHAT_DATABASE_URL", raising=False)
     return main.create_app()
 
 
