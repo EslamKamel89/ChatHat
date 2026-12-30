@@ -352,6 +352,9 @@ def test_google_pages_register_then_return(
         invalid = {"organization_name": name}
         start = client.get("/auth/google/start", params=invalid, headers=HTML_HEADERS)
         assert start.status_code == 422
+        assert start.template.name == "error.html"
+        assert "Invalid request" in start.text and 'href="/sign-in"' in start.text
+        assert "x" * 201 not in start.text
         registration = client.post(
             "/auth/google/register", headers=REQUEST_HEADERS, data=invalid
         )
@@ -413,6 +416,12 @@ def test_google_browser_errors_do_not_create_accounts(
     assert "private-provider-message" not in canceled.text
     assert google.exchanges == 1
     assert client.get(CALLBACK, params=params).status_code == 400
+    interrupted = client.get(
+        CALLBACK, params=params, headers={**HTML_HEADERS, "HX-Request": "true"}
+    )
+    assert interrupted.status_code == 400
+    assert interrupted.headers["hx-reswap"] == "none"
+    assert params["state"] not in interrupted.text
     assert SESSION_COOKIE not in client.cookies
 
     register_owner(client)
@@ -423,6 +432,12 @@ def test_google_browser_errors_do_not_create_accounts(
         headers=HTML_HEADERS,
     )
     assert "original method" in conflict.text
+    unknown = client.get("/sign-in?google_error=welcome")
+    assert "Google sign-in didn’t finish" in unknown.text
+    client.cookies.set("chathat_language", "ar")
+    translated = client.get("/sign-in?google_error=conflict")
+    assert "يوجد حساب بهذا البريد الإلكتروني" in translated.text
+    assert "تسجيل الدخول باستخدام Google" in translated.text
     assert SESSION_COOKIE not in client.cookies
     assert asyncio.run(scalar(migrated_url, "SELECT count(*) FROM organizations")) == 1
 

@@ -374,7 +374,8 @@ def test_organization_profile_uses_only_the_signed_in_tenant(
         profile = actor.client.get(path, params=params)
         assert profile.status_code == 200
         assert profile.headers["cache-control"] == "no-store"
-        assert profile.text.count("<script") == 1
+        assert profile.text.count("<script") == 2
+        assert '<script src="/static/app/language.js" defer></script>' in profile.text
         assert '<script src="/static/app/theme.js"></script>' in profile.text
         assert "unsafe-eval" not in profile.headers["content-security-policy"]
         assert name in profile.text
@@ -411,6 +412,12 @@ def test_profile_access_changes_without_signing_in_again(scenario: Scenario) -> 
     assert "Reader" in profile.text
     assert "No access" in profile.text
     assert "/dashboard/roles" not in profile.text
+    member.client.cookies.set("chathat_language", "ar")
+    translated = member.client.get(path).text
+    assert "لا توجد صلاحية" in translated
+    assert "Reader" in translated and "North" in translated
+    assert "owner@example.com" not in translated
+    member.client.cookies.set("chathat_language", "en")
 
     permissions = f"{ROLES}/{role}/permissions"
     granted = owner.client.put(

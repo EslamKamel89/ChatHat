@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}
-  Create account · ChatHat
+  {{ t.auth.register }}
+  · ChatHat
 {% endblock %}
-{% block intro %}A shared home for your team’s chatbots.{% endblock %}
+{% block intro %}{{ t.auth.intro }}{% endblock %}
 {% block content %}
-  <h1 class="text-4xl font-bold tracking-tight">Create your account</h1>
-  <p class="mt-3 text-base-content/75">Set up a new workspace for your team.</p>
+  <h1 class="text-4xl font-bold tracking-tight">{{ t.auth.create }}</h1>
+  <p class="mt-3 text-base-content/75">{{ t.auth.setup }}</p>
   <form
     class="mt-9 grid gap-5"
     method="post"
@@ -16,14 +17,15 @@
     hx-disabled-elt="find button[type=submit]"
   >
     <label class="grid gap-2 text-sm font-medium"
-      >Organization name
+      >{{ t.auth.organization }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="text"
+        dir="auto"
         name="organization_name"
         pattern=".*\S.*"
         autocomplete="organization"
-        placeholder="Your organization"
+        placeholder="{{ t.auth.organization_hint }}"
         maxlength="200"
         required
       />
@@ -38,15 +40,18 @@
         hx-disabled-elt="this"
         hx-swap="none"
       >
-        Sign up with Google
+        {{ t.auth.google_register }}
       </button>
-      <div class="divider my-0 text-sm text-base-content/60">or use email</div>
+      <div class="divider my-0 text-sm text-base-content/60">
+        {{ t.auth.or_email }}
+      </div>
     {% endif %}
     <label class="grid gap-2 text-sm font-medium"
-      >Email address
+      >{{ t.common.email }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="email"
+        dir="ltr"
         name="email"
         autocomplete="username"
         placeholder="you@company.com"
@@ -54,13 +59,13 @@
       />
     </label>
     <label class="grid gap-2 text-sm font-medium"
-      >Password
+      >{{ t.common.password }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="password"
         name="password"
         autocomplete="new-password"
-        placeholder="At least 6 characters"
+        placeholder="{{ t.auth.minimum }}"
         minlength="6"
         maxlength="256"
         required
@@ -70,12 +75,15 @@
       class="btn btn-primary mt-2 h-12 rounded-xl text-base"
       type="submit"
     >
-      Create account <span aria-hidden="true">→</span>
+      {{ t.auth.register }}
+      <span aria-hidden="true" class="rtl:-scale-x-100">→</span>
     </button>
     <p class="text-sm text-error" role="alert" x-text="error"></p>
   </form>
   <p class="mt-6 text-center text-sm text-base-content/75">
-    Already have an account?
-    <a href="/sign-in" class="link link-primary font-semibold">Sign in</a>
+    {{ t.auth.existing }}
+    <a href="/sign-in" class="link link-primary font-semibold"
+      >{{ t.common.sign_in }}</a
+    >
   </p>
 {% endblock %}

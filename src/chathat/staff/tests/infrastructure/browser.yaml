@@ -1,0 +1,41 @@
+services:
+  test-db:
+    image: pgvector/pgvector:pg16
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: staff_browser
+      POSTGRES_USER: browser
+      POSTGRES_PASSWORD: public-browser-fixture
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "browser", "-d", "staff_browser", "-h", "127.0.0.1"]
+      interval: 1s
+      retries: 30
+  api:
+    image: chathat-api
+    volumes:
+      - ./src:/app/src:ro
+      - ./migrations:/app/migrations:ro
+    environment:
+      CHATHAT_ENVIRONMENT: development
+      CHATHAT_PUBLIC_ORIGIN: "${CHATHAT_PUBLIC_ORIGIN-}"
+      CHATHAT_DATABASE_URL: postgresql+asyncpg://browser:public-browser-fixture@test-db:5432/staff_browser
+    depends_on:
+      test-db:
+        condition: service_healthy
+    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn chathat.main:create_app --factory --host 0.0.0.0"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"]
+      interval: 1s
+      retries: 30
+  nginx:
+    image: chathat-nginx
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
+      interval: 1s
+      retries: 30
+    volumes:
+      - ./nginx/static:/srv/chathat/static/app:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1::80"

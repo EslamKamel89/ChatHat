@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% macro role_label(role) -%}
+  {{ t.presets.get(role.name, role.name) if role.organization_id is none else role.name }}
+{%- endmacro %}
 {% block page %}
   <div class="workspace flex min-h-dvh flex-col">
     <header class="border-b border-base-300 bg-base-100">
@@ -9,13 +12,13 @@
           >{{ brand() }}</a
         >
         <nav
-          aria-label="Workspace"
+          aria-label="{{ t.common.workspace }}"
           class="order-last flex w-full flex-wrap gap-1 text-sm font-semibold md:order-none md:w-auto"
         >
           {%
             for path, label, icon in [
-              ('/dashboard/view','Team dashboard','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'),
-              ('/dashboard/account','Account settings','M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0')
+              ('/dashboard/view',t.common.dashboard,'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'),
+              ('/dashboard/account',t.common.account,'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0')
             ]
           %}
             <a
@@ -36,7 +39,7 @@
             </a>
           {% endfor %}
         </nav>
-        {{ theme_toggle() }}
+        {{ preferences() }}
       </div>
     </header>
     <div class="flex-1">{% block workspace %}{% endblock %}</div>
@@ -45,7 +48,9 @@
         class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-base-content/70 sm:px-10"
       >
         <a href="/" class="font-bold text-base-content">ChatHat</a>
-        <a class="hover:text-primary" href="/#how-it-works">How it works ↗</a>
+        <a class="hover:text-primary" href="/#how-it-works"
+          >{{ t.common.how }} {{ "↖" if lang == "ar" else "↗" }}</a
+        >
       </div>
     </footer>
   </div>

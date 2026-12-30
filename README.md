@@ -2,7 +2,7 @@
 
 **ChatHat** is a multi-tenant SaaS platform for creating AI-powered website chatbots. Organizations can configure and publish chatbots, connect reusable knowledge bases, upload documents, and embed a chatbot on their websites. ChatHat is designed to answer visitors using the organization's own content, offer support actions when information is insufficient, and provide administrators with conversation and answer-inspection tools.
 
-> **Project status:** Phase 02 is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. Phase 03 starts with [staff sign-in and access control](docs/chathat-implementation-plan.md#p03-i01--implement-platform-operator-access), followed by the user directory, audit events, plans and credits.
+> **Project status:** Phase 03 is underway. [Platform operator access](docs/progress-documentation/phase_03/phase_3_notes.md#p03-i01-platform-operator-access) is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. [Staff access](commands.md#staff-access) uses separate credentials and a restricted bootstrap command.
 
 ## Planned technology stack
 
@@ -29,7 +29,7 @@
 | [Overall progress](docs/progress-documentation/progress.md) | All phases, completed steps, task counts and next step. Update alongside every authorized phase progress change. |
 | [Phase 01 progress tracker](docs/progress-documentation/phase_01/phase_1.md) | Task status, completion dates, evidence, notes, and phase exit criteria. |
 | [Phase 02 progress tracker](docs/progress-documentation/phase_02/phase_2.md) | Identity, tenant authorization, invitations, and dashboard verification. |
-| [Phase 03 progress tracker](docs/progress-documentation/phase_03/phase_3.md) | Next seven steps, with links to each step and its checks. |
+| [Phase 03 progress tracker](docs/progress-documentation/phase_03/phase_3.md) | Staff access, the organization and user directory, plans and credits. |
 
 ## Development approach
 
@@ -42,6 +42,19 @@ Codex implements and tests one batch at a time. The developer reviews the change
 Install Docker with Compose V2. On a fresh checkout, copy `.env.example` to `.env`
 and set `CHATHAT_DB_PASSWORD` and `CHATHAT_PGADMIN_PASSWORD`. Use a URL-safe
 database password. Keep `.env` local.
+
+Set `CHATHAT_PUBLIC_ORIGIN` to the single origin staff use in their browser.
+The development default is `http://127.0.0.1:8000`. If you change
+`CHATHAT_DEV_PORT`, update the origin to match. Use the lowercase scheme and
+host, plus the port only if it is nonstandard. Omit the trailing slash, path,
+credentials, query and fragment. Production requires HTTPS, for example
+`https://staff.example.com`. Invalid settings stop API startup.
+
+When a proxy terminates TLS, keep the public HTTPS origin and forward the
+browser's `Origin` header unchanged. Staff sign-in compares it directly with
+`CHATHAT_PUBLIC_ORIGIN`, independently of the proxy's internal address.
+Missing, duplicate or mismatched headers return HTTP 403. See
+[staff access](commands.md#staff-access) for a local check.
 
 Apply migrations in a one-off API container before starting the server. The
 server needs the roles table to seed shared roles before it reports ready.
@@ -66,10 +79,10 @@ Open `http://127.0.0.1:8000/` for the public home page. Choose Get started to
 create a workspace at `/register` or sign in at `/sign-in`. Signed-in users see a
 dashboard link instead.
 
-For guests and expired sessions, an HTML GET request to `/dashboard` or a
-path under `/dashboard/` receives a 303 redirect to `/sign-in`. HTMX requests
-and other requests requiring authentication receive HTTP 401 instead. Signed-in users who lack a required
-permission receive HTTP 403.
+When a session is missing or expired, opening a protected dashboard page
+in the browser redirects to `/sign-in` with HTTP 303. Staff home redirects
+to `/staff/login`. A customer session alone cannot open staff home.
+Signed-in users who lack a required permission receive HTTP 403.
 
 Organization owners can create a 48-hour member or owner invitation and share
 the generated link directly with its recipient. The recipient sets a password
@@ -147,13 +160,29 @@ reloads the page, so save one form at a time.
 
 ## Frontend conventions
 
-Use HTMX for requests. Sign-in, registration and invitation acceptance use
+Use HTMX for customer requests. Customer sign-in, registration and invitation acceptance use
 `hx-ext="json-enc"` and the required `X-ChatHat-Request` header. Successful
 HTMX sign-in and registration responses redirect to the dashboard. Invitation
-acceptance and sign-out redirect to sign-in. Only successful requests with
-`HX-Request: true` receive the `HX-Redirect` header.
-Sign-out, Google linking, invitation creation and role changes require the session’s CSRF header.
+acceptance and sign-out redirect to sign-in. When a protected HTMX request
+has no active session, `HX-Redirect` takes the browser to the appropriate
+sign-in page. The response keeps HTTP 401 for customers or 403 for staff.
+Customer sign-out, Google linking, invitation creation and role changes require the session’s CSRF header.
 Invitation creation and member loading swap HTML fragments in place.
+
+Declare form-encoded fields directly in FastAPI handlers with
+`Annotated[..., Form(...)]`. Put length limits and format checks on the
+fields. Keep JSON request models on endpoints that use `json-enc`. Map
+validation failures containing credentials or tokens to safe messages and
+never include the submitted values in the response.
+
+Staff sign-in and sign-out use ordinary HTML forms. `POST /staff/login`
+checks the public origin and validates `username` and `password`. Invalid
+fields and incorrect credentials show the same localized HTTP 401 response.
+`GET /staff` and `POST /staff/logout` use `StaffIdentityDependency` to check
+the staff cookie, session expiry, operator status and staff permission on each
+request. The home page supplies a hidden `csrf` field. A missing or incorrect
+value returns HTTP 403 and leaves the session active. A valid submission
+revokes the session and records the logout in one transaction.
 
 Define each Alpine component as a **named function at the bottom of its
 owning HTML template**. Call it from `x-data` with parentheses, for example
@@ -176,19 +205,64 @@ Only these pages allow `unsafe-eval` for Alpine expressions. The server generate
 a fresh script nonce per response. Keep untrusted data out of expressions and
 scripts, and render errors as text.
 
+### Browser errors
+
+`src/chathat/core/middleware/errors.py` handles application errors across
+public, customer and staff pages. HTML errors such as 403, 404 and 500 use
+`src/chathat/core/templates/error.html` with the original status, a localized
+message and a recovery link. JSON endpoints keep their API responses.
+
+Keep recoverable form errors beside the form. A failed staff sign-in
+renders a fresh form with a message. For HTMX errors the server sends a
+localized JSON `detail` and `HX-Reswap: none`. The shared `requestFeedback()`
+component displays the message as text and leaves the current fields intact.
+Keep raw exception messages, credentials and tokens out of browser feedback.
+
+### Language and direction
+
+Choose **العربية** or **English** beside the theme button on any page.
+English is the default even when the browser prefers Arabic. The
+`chathat_language` cookie stores `ar` or `en` for one year on the current
+host. Public pages, the customer dashboard and staff pages share this choice.
+A missing or unsupported value falls back to English. The switch needs
+JavaScript and cookies. Other open tabs use the new choice on their next request.
+
+Changing languages reloads the page. Cancel the warning to keep unsaved
+edits or copy a generated invitation link first. On the acceptance screen,
+the link recipient can change language and still accept the invitation.
+Changing languages after a failed staff sign-in opens a fresh sign-in page.
+After a rejected logout token it returns to staff home. Neither action
+resubmits the form.
+
+Use `localized_templates` from `chathat.localization.services.templates`
+for both pages and HTMX fragments. Its request context supplies `lang` and
+`t`. Add matching entries in `src/chathat/localization/catalogs/en.py` and
+`ar.py`, grouped by feature, and render labels such as `{{ t.invite.ready }}`.
+Full pages extend `src/chathat/core/templates/base.html` directly or through
+a layout and include `{{ preferences() }}` in their header. The shared base
+sets the document language and text direction. Use logical spacing and
+isolate mixed-direction values with `bdi`. Translate built-in role names
+only for shared presets. Preserve custom role names and tenant content.
+
 ### Layout and appearance
 
 Every full page starts in dark mode unless the browser has a saved preference.
 Use the sun or moon button to switch themes. The shared script
 `/static/app/theme.js` reads `chathat.theme` from local storage before the
 stylesheet loads and synchronizes open tabs. With storage disabled, the change
-lasts until navigation. The landing page and organization profile load only
-this script.
+lasts until navigation. The landing page and organization profile load
+the theme and language scripts without HTMX or Alpine.
 
-Dashboard pages extend `dashboard_layout.html` and place their main content
-in the `workspace` block. The shared header holds navigation and the theme
-button. The footer links back to the public site. HTMX fragments inherit the
-current theme from the page.
+Customer and staff dashboards each have a `dashboard_layout.html` in their
+feature's template directory. Both extend the application base and put page
+content in the `workspace` block. Each header has its own navigation and
+uses the shared language and theme controls. The customer footer links back
+to the public site. HTMX fragments inherit the current theme from the page.
+
+In `src/chathat/staff/templates/`, `login.html` extends `auth_layout.html`
+for the sign-in form and inline errors. Only an authorized staff request to
+`/staff` renders `home.html` with the staff dashboard header and sign-out form.
+Signing out ends the staff session and leaves any customer session active.
 
 After each code change, [run Black and Prettier](commands.md#format-changed-files)
 on the affected Python and HTML files respectively.

@@ -1,0 +1,36 @@
+{% extends "auth_layout.html" %}
+{% block title %}{{ t.staff.login }} · ChatHat{% endblock %}
+{% block heading %}{{ t.staff.login }}{% endblock %}
+{% block auth %}
+  <form class="mt-9 grid gap-5" method="post" action="/staff/login">
+    <label class="grid gap-2 text-sm font-medium">
+      {{ t.staff.username }}
+      <input
+        class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
+        name="username"
+        autocomplete="username"
+        dir="ltr"
+        maxlength="64"
+        required
+      />
+    </label>
+    <label class="grid gap-2 text-sm font-medium">
+      {{ t.common.password }}
+      <input
+        class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        maxlength="256"
+        required
+      />
+    </label>
+    <button
+      class="btn btn-primary mt-2 h-12 rounded-xl text-base"
+      type="submit"
+    >
+      {{ t.common.sign_in }}
+      <span aria-hidden="true" class="rtl:-scale-x-100">→</span>
+    </button>
+  </form>
+{% endblock %}

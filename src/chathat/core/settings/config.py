@@ -1,7 +1,8 @@
+import re
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -16,6 +17,7 @@ class Config(BaseSettings):
         hide_input_in_errors=True,
     )
     environment: Literal["development", "test", "production"]
+    public_origin: str = "http://127.0.0.1:8000"
     debug: bool = False
     """
     print(secret)                # **********
@@ -30,6 +32,24 @@ class Config(BaseSettings):
     google_redirect_uri: str = ""
     google_oauth_cookie_key: SecretStr = Field(default=SecretStr(""), exclude=True)
 
+    @field_validator("public_origin")
+    @classmethod
+    def check_public_origin(cls, value: str) -> str:
+        url = AnyHttpUrl(value)
+        host = url.host or ""
+        valid_host = re.fullmatch(
+            r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.?|\[[0-9a-f:]+\]", host
+        )
+
+        # Browsers omit the default port and never include a path in Origin.
+        default_port = 443 if url.scheme == "https" else 80
+        origin = f"{url.scheme}://{host}"
+        if url.port != default_port:
+            origin += f":{url.port}"
+        if not valid_host or not url.port or value != origin:
+            raise ValueError("CHATHAT_PUBLIC_ORIGIN must be a single browser origin")
+        return value
+
     @model_validator(mode="after")
     def check_environment(self) -> Self:
         if self.environment == "production":
@@ -43,6 +63,8 @@ class Config(BaseSettings):
                 raise ValueError(
                     "Production requires a secret key of at least 32 characters"
                 )
+            if not self.public_origin.startswith("https://"):
+                raise ValueError("Production requires HTTPS for CHATHAT_PUBLIC_ORIGIN")
         google_settings = (
             self.google_client_id,
             self.google_client_secret.get_secret_value(),

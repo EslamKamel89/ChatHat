@@ -26,15 +26,22 @@ def test_constructor_overrides_environment_and_environment_overrides_defaults(
 ):
     monkeypatch.setenv("CHATHAT_ENVIRONMENT", "development")
     monkeypatch.setenv("CHATHAT_DEBUG", "true")
+    monkeypatch.setenv("CHATHAT_PUBLIC_ORIGIN", "http://localhost:8080")
     from_environment = Config()  # type: ignore
-    explicit = Config(environment="test", debug=False)
+    explicit = Config(
+        environment="test", debug=False, public_origin="http://[::1]:8000"
+    )
 
     assert from_environment.environment == "development"
     assert from_environment.debug is True
+    assert from_environment.public_origin == "http://localhost:8080"
     assert explicit.environment == "test"
     assert explicit.debug is False
+    assert explicit.public_origin == "http://[::1]:8000"
     monkeypatch.delenv("CHATHAT_DEBUG")
+    monkeypatch.delenv("CHATHAT_PUBLIC_ORIGIN")
     assert Config().debug is False  # type: ignore
+    assert Config(environment="development").public_origin == "http://127.0.0.1:8000"
 
 
 def test_dotenv_is_not_loaded_implicitly(
@@ -81,12 +88,47 @@ def test_invalid_configuration_prevents_app_creation(
     )
 
 
+INVALID_PUBLIC_ORIGINS = [
+    "",
+    "null",
+    "staff.example",
+    "ftp://staff.example",
+    "https://",
+    "https://*.example",
+    "https://staff.example/",
+    "https://staff.example/login",
+    "https://staff.example?test",
+    "https://staff.example#fragment",
+    "https://user:private@staff.example",
+    "https://staff.example:0",
+    "https://staff.example:65536",
+    "https://staff.example:abc",
+    "https://staff.example:443",
+    "https://staff.example,https://other.example",
+    "https://staff.example https://other.example",
+    " https://staff.example",
+]
+
+
+@pytest.mark.parametrize("origin", INVALID_PUBLIC_ORIGINS)
+def test_invalid_public_origin_prevents_startup(
+    monkeypatch: pytest.MonkeyPatch, origin: str
+) -> None:
+    monkeypatch.setenv("CHATHAT_ENVIRONMENT", "development")
+    monkeypatch.setenv("CHATHAT_PUBLIC_ORIGIN", origin)
+    with pytest.raises(ValidationError) as caught:
+        create_app()
+    assert caught.value.errors(include_input=False)[0]["loc"] == ("public_origin",)
+    assert "private" not in str(caught.value)
+
+
 @pytest.mark.parametrize(
     ("debug", "secret", "message"),
     [
         (True, "x" * 32, "Production must disable debug mode"),
         (False, None, "Production requires CHATHAT_SECRET_KEY"),
         (False, "x" * 31, "at least 32 characters"),
+        (False, "x" * 32, "Production requires HTTPS for CHATHAT_PUBLIC_ORIGIN"),
     ],
 )
 def test_production_rejects_unsafe_configuration(
@@ -105,6 +147,7 @@ def test_production_rejects_unsafe_configuration(
 def test_production_accepts_minimum_secret_length() -> None:
     config = Config(
         environment="production",
+        public_origin="https://staff.example:8443",
         debug=False,
         secret_key=SecretStr("x" * 32),
     )

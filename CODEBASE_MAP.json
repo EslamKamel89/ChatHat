@@ -57,7 +57,7 @@
     "summary": "Excludes local dependencies, secrets, caches, and runtime data from Docker build contexts."
   },
   ".env.example": {
-    "summary": "Example development environment variables for database, pgAdmin, and optional Google sign-in."
+    "summary": "Example development environment variables for the public origin, database, pgAdmin, and optional Google sign-in."
   },
   ".github/workflows/ci.yml": {
     "summary": "Validates Compose, migrates the CI database, starts the stack, checks Nginx, runs lint, type checks and pytest, uploads diagnostics, and tears down the stack."
@@ -72,10 +72,10 @@
     "summary": "Repository instructions for end-to-end feature completion, formatting, frontend conventions, developer review, safe verification and index maintenance."
   },
   "README.md": {
-    "summary": "Project setup, startup seeding, dashboard navigation, Google account flows, role management, frontend conventions and verification commands."
+    "summary": "Project setup, startup seeding, customer and staff layouts, dashboard navigation, staff access, Google account flows, role management, English and Arabic localization, form and JSON request conventions, browser errors and verification commands."
   },
   "commands.md": {
-    "summary": "Bash helpers and examples for development Compose services, pre-start migrations, Black and Jinja formatting, pytest and Alembic."
+    "summary": "Bash helpers and examples for development Compose services, pre-start migrations, Black and Jinja formatting, pytest, Alembic, staff bootstrap and logout checks, demo accounts, language switching, error recovery and browser checks."
   },
   "compose.ci.yaml": {
     "summary": "Clears the development API source bind mount so CI exercises source packaged in the image."
@@ -84,7 +84,7 @@
     "summary": "Development Compose overrides for Nginx, reloadable API source, mounted migrations, optional Google sign-in, pgAdmin, and isolated test PostgreSQL."
   },
   "compose.yaml": {
-    "summary": "Builds and runs the API and Nginx dashboard assets alongside PostgreSQL with health checks and persistent database storage."
+    "summary": "Builds and runs the API and Nginx dashboard assets alongside PostgreSQL with health checks, API public origin configuration and persistent database storage."
   },
   "dockerfiles/Dockerfile.api": {
     "summary": "Builds the non-root API image with locked dependencies, packaged Alembic configuration and migrations, and the Uvicorn application-factory command."
@@ -201,12 +201,130 @@
     "summary": "Marks the core middleware package.",
     "namespace": "chathat.core.middleware"
   },
-  "src/chathat/core/middleware/validation_error.py": {
-    "summary": "Registers a FastAPI validation error handler that redacts credential inputs and preserves default errors for other endpoints.",
-    "namespace": "chathat.core.middleware.validation_error",
+  "src/chathat/core/middleware/errors.py": {
+    "summary": "Handles HTML error pages, HTMX feedback, session redirects, staff access failures and JSON validation errors without exposing submitted credentials.",
+    "namespace": "chathat.core.middleware.errors",
     "functions": [
       {
-        "name": "install_validation_error_handler",
+        "name": "is_htmx",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "wants_page",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "error_page",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "status",
+            "type": "int"
+          },
+          {
+            "name": "staff_reason",
+            "kind": "keyword_only",
+            "type": "str",
+            "default": "''"
+          },
+          {
+            "name": "headers",
+            "kind": "keyword_only",
+            "type": "Mapping[str, str] | None",
+            "default": "None"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "inline_error",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "status",
+            "type": "int"
+          },
+          {
+            "name": "detail",
+            "type": "object",
+            "default": "None"
+          },
+          {
+            "name": "staff_reason",
+            "kind": "keyword_only",
+            "type": "str",
+            "default": "''"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "sign_in_response",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "destination",
+            "type": "str"
+          },
+          {
+            "name": "status",
+            "type": "int"
+          }
+        ],
+        "returns": "Response | None"
+      },
+      {
+        "name": "staff_error",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "reason",
+            "type": "StaffFailure"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "server_error",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "exc",
+            "type": "Exception"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "install_error_handlers",
         "parameters": [
           {
             "name": "app",
@@ -267,7 +385,7 @@
     ]
   },
   "src/chathat/core/settings/config.py": {
-    "summary": "Immutable environment-backed configuration with excluded secrets, production safeguards, and PostgreSQL asyncpg URL validation.",
+    "summary": "Immutable environment-backed configuration with excluded secrets, public origin validation, production safeguards and PostgreSQL asyncpg URL validation.",
     "namespace": "chathat.core.settings.config",
     "classes": [
       {
@@ -280,6 +398,11 @@
           {
             "name": "environment",
             "type": "Literal['development', 'test', 'production']"
+          },
+          {
+            "name": "public_origin",
+            "type": "str",
+            "default": "'http://127.0.0.1:8000'"
           },
           {
             "name": "debug",
@@ -318,6 +441,23 @@
           }
         ],
         "methods": [
+          {
+            "name": "check_public_origin",
+            "parameters": [
+              {
+                "name": "cls"
+              },
+              {
+                "name": "value",
+                "type": "str"
+              }
+            ],
+            "returns": "str",
+            "decorators": [
+              "field_validator('public_origin')",
+              "classmethod"
+            ]
+          },
           {
             "name": "check_environment",
             "parameters": [
@@ -384,6 +524,59 @@
   "src/chathat/core/tests/__init__.py": {
     "summary": "Marks the feature-local core test package.",
     "namespace": "chathat.core.tests"
+  },
+  "src/chathat/core/tests/application/test_errors.py": {
+    "summary": "Checks HTML status and recovery links, localized HTMX feedback, JSON errors and exception redaction with debug enabled and disabled.",
+    "namespace": "chathat.core.tests.application.test_errors",
+    "functions": [
+      {
+        "name": "app",
+        "decorators": [
+          "pytest.fixture(params=[False, True])"
+        ],
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          },
+          {
+            "name": "request",
+            "type": "pytest.FixtureRequest"
+          }
+        ],
+        "returns": "FastAPI"
+      },
+      {
+        "name": "test_browser_errors_preserve_status_headers_and_recovery",
+        "parameters": [
+          {
+            "name": "app",
+            "type": "FastAPI"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_html_and_htmx_do_not_expose_unrecognized_details",
+        "parameters": [
+          {
+            "name": "app",
+            "type": "FastAPI"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_unexpected_exceptions_are_safe_in_every_response_mode",
+        "parameters": [
+          {
+            "name": "app",
+            "type": "FastAPI"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
   },
   "src/chathat/core/tests/application/test_app.py": {
     "summary": "In-process tests for health, missing routes, startup failures, lifespan cleanup, and application-state isolation.",
@@ -460,7 +653,7 @@
     ]
   },
   "src/chathat/core/tests/settings/test_config.py": {
-    "summary": "Configuration tests for isolated environment inputs, precedence, production validation, secret-safe output, application ownership, and dependency overrides.",
+    "summary": "Configuration tests for isolated environment inputs, precedence, public origin and production validation, secret-safe output, application ownership, and dependency overrides.",
     "namespace": "chathat.core.tests.settings.test_config",
     "functions": [
       {
@@ -531,8 +724,26 @@
         ]
       },
       {
+        "name": "test_invalid_public_origin_prevents_startup",
+        "summary": "Checks that malformed or noncanonical public origins prevent application creation.",
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          },
+          {
+            "name": "origin",
+            "type": "str"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize('origin', INVALID_PUBLIC_ORIGINS)"
+        ]
+      },
+      {
         "name": "test_production_rejects_unsafe_configuration",
-        "summary": "Checks production rejects debug mode, a missing secret, and a secret below the minimum length.",
+        "summary": "Checks production rejects debug mode, missing or short secrets and HTTP origins.",
         "parameters": [
           {
             "name": "debug",
@@ -549,7 +760,7 @@
         ],
         "returns": "None",
         "decorators": [
-          "pytest.mark.parametrize(('debug', 'secret', 'message'), [(True, 'x' * 32, 'Production must disable debug mode'), (False, None, 'Production requires CHATHAT_SECRET_KEY'), (False, 'x' * 31, 'at least 32 characters')])"
+          "pytest.mark.parametrize(('debug', 'secret', 'message'), [(True, 'x' * 32, 'Production must disable debug mode'), (False, None, 'Production requires CHATHAT_SECRET_KEY'), (False, 'x' * 31, 'at least 32 characters'), (False, 'x' * 32, 'Production requires HTTPS for CHATHAT_PUBLIC_ORIGIN')])"
         ]
       },
       {
@@ -641,7 +852,7 @@
       },
       {
         "name": "test_development_compose_contract",
-        "summary": "Checks source YAML for the API build, reload, mounts, health command, and Nginx-only port publication.",
+        "summary": "Checks the API public origin environment, build, reload, mounts, health command, and Nginx-only port publication.",
         "parameters": [
           {
             "name": "compose_files",
@@ -695,12 +906,12 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory wiring configuration, lifespan, routes and credential validation error redaction.",
+    "summary": "Application factory wiring configuration, lifespan, shared error handlers and routes.",
     "namespace": "chathat.main",
     "functions": [
       {
         "name": "create_app",
-        "summary": "Builds application state and registers health, password authentication, and optional Google OAuth routes.",
+        "summary": "Builds application state and registers health, customer, staff, organization and optional Google OAuth routes.",
         "returns": "FastAPI",
         "parameters": [
           {
@@ -720,7 +931,7 @@
     "summary": "Alembic migration paths, revision-generation options, and console logging configuration without a populated database URL."
   },
   "migrations/env.py": {
-    "summary": "Runs Alembic with shared account, authentication, organization, role, and audit metadata and validated database URLs.",
+    "summary": "Runs Alembic with shared account, staff, authentication, organization, role, and audit metadata and validated database URLs.",
     "namespace": "migrations.env",
     "functions": [
       {
@@ -1897,7 +2108,7 @@
     "namespace": "chathat.organizations.tests.routes"
   },
   "src/chathat/organizations/tests/routes/test_dashboard.py": {
-    "summary": "Tests dashboard and member settings access, invitation lifecycle, page scripts, nonce policies, CSRF and HTMX redirects with isolated PostgreSQL.",
+    "summary": "Tests dashboard and member settings access, invitation lifecycle, language selection, fragments, page scripts, nonce policies, CSRF and HTMX redirects with isolated PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_dashboard",
     "functions": [
       {
@@ -2119,6 +2330,16 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "test_shared_language_across_pages_and_fragments",
+        "parameters": [
+          {
+            "name": "dashboard",
+            "type": "Dashboard"
+          }
+        ],
+        "returns": "None"
       }
     ],
     "classes": [
@@ -2171,7 +2392,7 @@
     ]
   },
   "src/chathat/organizations/tests/routes/test_rbac.py": {
-    "summary": "Tests role management, seeded profile and directory grants, live revocation and tenant isolation against disposable PostgreSQL.",
+    "summary": "Tests role management, seeded profile and directory grants, custom role display across languages, live revocation and tenant isolation against disposable PostgreSQL.",
     "namespace": "chathat.organizations.tests.routes.test_rbac",
     "functions": [
       {
@@ -2759,7 +2980,7 @@
     "namespace": "chathat.auth.tests.routes"
   },
   "src/chathat/auth/tests/routes/test_sessions.py": {
-    "summary": "Tests password authentication, session cookies, CSRF, expiry, revocation and guest dashboard navigation with disposable PostgreSQL databases.",
+    "summary": "Tests JSON credential requirements, password authentication, session cookies, CSRF, expiry, revocation and guest dashboard navigation with disposable PostgreSQL databases.",
     "namespace": "chathat.auth.tests.routes.test_sessions",
     "functions": [
       {
@@ -2784,6 +3005,16 @@
       },
       {
         "name": "test_large_credential_requests_use_field_validation",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_customer_credentials_require_json",
         "parameters": [
           {
             "name": "client",
@@ -3274,7 +3505,7 @@
     ]
   },
   "src/chathat/auth/dependencies/identity.py": {
-    "summary": "Resolves dashboard identities and redirects unauthenticated dashboard page navigation to sign-in.",
+    "summary": "Resolves customer identity from the session and raises SignInRequired for missing or expired sessions.",
     "namespace": "chathat.auth.dependencies.identity",
     "functions": [
       {
@@ -3325,16 +3556,6 @@
           }
         ],
         "returns": "Identity"
-      },
-      {
-        "name": "sign_in_required",
-        "parameters": [
-          {
-            "name": "request",
-            "type": "Request"
-          }
-        ],
-        "returns": "HTTPException"
       }
     ],
     "classes": [
@@ -3368,6 +3589,24 @@
           {
             "name": "token",
             "type": "str"
+          }
+        ]
+      },
+      {
+        "name": "SignInRequired",
+        "kind": "class",
+        "bases": [
+          "HTTPException"
+        ],
+        "methods": [
+          {
+            "name": "__init__",
+            "parameters": [
+              {
+                "name": "self"
+              }
+            ],
+            "returns": "None"
           }
         ]
       }
@@ -3440,7 +3679,7 @@
     ]
   },
   "src/chathat/auth/routes/oauth.py": {
-    "summary": "Installs Google registration, sign-in and session-bound linking with one-time flow validation, HTMX and browser redirects.",
+    "summary": "Installs Google registration, sign-in and session-bound linking with one-time flow validation, browser redirects and inline HTMX failures.",
     "namespace": "chathat.auth.routes.oauth",
     "functions": [
       {
@@ -3644,7 +3883,7 @@
     ]
   },
   "src/chathat/auth/tests/routes/test_oauth.py": {
-    "summary": "Exercises Google sign-in and account settings, CSRF, link conflicts, session changes and replay with a stubbed provider and disposable PostgreSQL.",
+    "summary": "Exercises Google sign-in and account settings, CSRF, localized link conflicts, session changes and replay with a stubbed provider and disposable PostgreSQL.",
     "namespace": "chathat.auth.tests.routes.test_oauth",
     "classes": [
       {
@@ -4061,7 +4300,7 @@
     ]
   },
   "dockerfiles/Dockerfile.nginx": {
-    "summary": "Builds Tailwind and daisyUI styles and bundles HTMX, its JSON encoder and standard Alpine.js for Nginx."
+    "summary": "Builds shared, customer and staff Tailwind and daisyUI styles and bundles HTMX, its JSON encoder and standard Alpine.js for Nginx."
   },
   "frontend/package.json": {
     "summary": "Pins Tailwind, daisyUI, HTMX, JSON encoding, Alpine.js and Jinja formatting tools."
@@ -4070,13 +4309,16 @@
     "summary": "Locks browser libraries, stylesheet tools and Jinja formatter dependencies."
   },
   "frontend/dashboard.css": {
-    "summary": "Tailwind and daisyUI theme colors, responsive workspace styling and reduced-motion rules."
+    "summary": "Shared, customer and staff template sources, Tailwind and daisyUI themes, Arabic typography and responsive workspace styling."
   },
   "src/chathat/organizations/templates/landing.html": {
     "summary": "Public home page with session-aware navigation, an example chat and planned chatbot features."
   },
-  "src/chathat/organizations/templates/base.html": {
-    "summary": "Shared theme control, authentication layout and nonce-protected feedback for interactive pages."
+  "src/chathat/core/templates/base.html": {
+    "summary": "Common language, direction and theme controls, authentication layout and inline display of localized HTMX errors."
+  },
+  "src/chathat/core/templates/error.html": {
+    "summary": "Localized browser error page with HTTP status, a safe message and a recovery link."
   },
   "src/chathat/organizations/templates/roles.html": {
     "summary": "Owner role catalog with shared permissions, custom role forms and HTMX member assignment and removal."
@@ -4088,7 +4330,7 @@
     "summary": "Read-only organization profile with workspace name and ID, signed-in user, role, directory access and an owner link to manage roles."
   },
   "src/chathat/organizations/templates/dashboard_layout.html": {
-    "summary": "Shared responsive workspace header, navigation, theme toggle, content block and footer."
+    "summary": "Shared workspace navigation, preferences, localized preset role names, content block and footer."
   },
   "src/chathat/organizations/templates/dashboard.html": {
     "summary": "Team dashboard with account settings, permission-based profile and role links, HTMX sign-out, members and invitations."
@@ -4109,7 +4351,7 @@
     "summary": "Password sign-in and optional Google sign-in with recovery messages for browser redirects."
   },
   "src/chathat/organizations/routes/dashboard.py": {
-    "summary": "Renders authentication, account settings, dashboard, organization profile and role pages and handles member fragments and invitations.",
+    "summary": "Renders localized authentication, account settings, dashboard, organization profile and role pages and handles member fragments and invitations.",
     "namespace": "chathat.organizations.routes.dashboard",
     "functions": [
       {
@@ -4483,6 +4725,663 @@
       {
         "name": "downgrade",
         "returns": "None"
+      }
+    ]
+  },
+  "migrations/versions/0008_staff_access.py": {
+    "summary": "Creates and removes operator, staff session and staff event tables.",
+    "namespace": "migrations.versions.0008_staff_access",
+    "functions": [
+      {
+        "name": "upgrade",
+        "returns": "None"
+      },
+      {
+        "name": "downgrade",
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/staff/__init__.py": {
+    "summary": "Marks the chathat.staff package.",
+    "namespace": "chathat.staff"
+  },
+  "src/chathat/staff/commands/__init__.py": {
+    "summary": "Marks the chathat.staff.commands package.",
+    "namespace": "chathat.staff.commands"
+  },
+  "src/chathat/staff/commands/bootstrap.py": {
+    "summary": "Creates, authorizes and disables platform operators with transactional session revocation and audit events.",
+    "namespace": "chathat.staff.commands.bootstrap",
+    "functions": [
+      {
+        "name": "manage",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "action",
+            "type": "str"
+          },
+          {
+            "name": "username",
+            "type": "str"
+          },
+          {
+            "name": "password",
+            "type": "str",
+            "default": "''"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "main",
+        "async": true,
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/staff/commands/demo.py": {
+    "summary": "Seeds Northstar and Cedar owner and member accounts from a development-only command.",
+    "namespace": "chathat.staff.commands.demo",
+    "functions": [
+      {
+        "name": "seed",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "password",
+            "type": "str"
+          }
+        ],
+        "returns": "int"
+      },
+      {
+        "name": "run",
+        "async": true,
+        "parameters": [
+          {
+            "name": "config",
+            "type": "Config"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/staff/dependencies/__init__.py": {
+    "summary": "Marks the chathat.staff.dependencies package.",
+    "namespace": "chathat.staff.dependencies"
+  },
+  "src/chathat/staff/dependencies/identity.py": {
+    "summary": "Provides StaffIdentityDependency from the staff cookie and distinguishes missing or expired sessions from denied operator permissions.",
+    "namespace": "chathat.staff.dependencies.identity",
+    "functions": [
+      {
+        "name": "cookie_name",
+        "parameters": [
+          {
+            "name": "secure",
+            "type": "bool"
+          }
+        ],
+        "returns": "str"
+      },
+      {
+        "name": "require_staff_identity",
+        "async": true,
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "StaffIdentity"
+      }
+    ],
+    "classes": [
+      {
+        "name": "StaffIdentity",
+        "kind": "class",
+        "decorators": [
+          "dataclass(frozen=True, slots=True, kw_only=True)"
+        ],
+        "properties": [
+          {
+            "name": "operator_id",
+            "type": "int"
+          },
+          {
+            "name": "token_digest",
+            "type": "str",
+            "default": "field(repr=False)"
+          },
+          {
+            "name": "csrf",
+            "type": "str",
+            "default": "field(repr=False)"
+          }
+        ]
+      },
+      {
+        "name": "StaffAccessDenied",
+        "kind": "class",
+        "bases": [
+          "Exception"
+        ],
+        "methods": [
+          {
+            "name": "__init__",
+            "parameters": [
+              {
+                "name": "self"
+              },
+              {
+                "name": "reason",
+                "type": "StaffFailure"
+              }
+            ],
+            "returns": "None"
+          }
+        ]
+      }
+    ],
+    "aliases": [
+      {
+        "name": "StaffFailure",
+        "value": "Literal['expired', 'invalid', 'forbidden', 'login_failed']"
+      },
+      {
+        "name": "StaffIdentityDependency",
+        "value": "Annotated[StaffIdentity, Depends(require_staff_identity)]"
+      }
+    ]
+  },
+  "src/chathat/staff/models/__init__.py": {
+    "summary": "Marks the chathat.staff.models package.",
+    "namespace": "chathat.staff.models"
+  },
+  "src/chathat/staff/models/access.py": {
+    "summary": "Defines independent platform identities, digested sessions and staff audit events.",
+    "namespace": "chathat.staff.models.access",
+    "classes": [
+      {
+        "name": "PlatformOperator",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int | None",
+            "default": "primary_key_field()"
+          },
+          {
+            "name": "username",
+            "type": "str",
+            "default": "Field(unique=True, max_length=64)"
+          },
+          {
+            "name": "password_hash",
+            "type": "str",
+            "default": "Field(max_length=255, exclude=True, repr=False)"
+          },
+          {
+            "name": "can_access_staff",
+            "type": "bool",
+            "default": "False"
+          },
+          {
+            "name": "disabled",
+            "type": "bool",
+            "default": "False"
+          }
+        ]
+      },
+      {
+        "name": "StaffSession",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "token_digest",
+            "type": "str",
+            "default": "Field(primary_key=True, max_length=64)"
+          },
+          {
+            "name": "operator_id",
+            "type": "int",
+            "default": "Field(foreign_key='platform_operators.id', index=True)"
+          },
+          {
+            "name": "expires_at",
+            "type": "datetime",
+            "default": "Field(sa_type=DateTime(timezone=True))"
+          }
+        ]
+      },
+      {
+        "name": "StaffEvent",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int | None",
+            "default": "primary_key_field()"
+          },
+          {
+            "name": "actor",
+            "type": "str",
+            "default": "Field(max_length=64)"
+          },
+          {
+            "name": "action",
+            "type": "str",
+            "default": "Field(max_length=32)"
+          },
+          {
+            "name": "target_id",
+            "type": "int",
+            "default": "Field(foreign_key='platform_operators.id')"
+          },
+          {
+            "name": "created_at",
+            "type": "datetime",
+            "default": "created_at_field()"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/staff/routes/__init__.py": {
+    "summary": "Marks the chathat.staff.routes package.",
+    "namespace": "chathat.staff.routes"
+  },
+  "src/chathat/staff/routes/access.py": {
+    "summary": "Validates the sign-in origin and form fields, issues staff sessions, renders staff home and verifies the logout form token before revocation and audit.",
+    "namespace": "chathat.staff.routes.access",
+    "functions": [
+      {
+        "name": "render_login",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "failed",
+            "kind": "keyword_only",
+            "type": "bool",
+            "default": "False"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "require_staff_origin",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "login_page",
+        "async": true,
+        "decorators": [
+          "router.get('/login')"
+        ],
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "login",
+        "async": true,
+        "decorators": [
+          "router.post('/login', dependencies=[Depends(require_staff_origin)])"
+        ],
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "username",
+            "type": "Annotated[str, Form(min_length=1, max_length=64, pattern='^[^\\\\x00]+$')]"
+          },
+          {
+            "name": "password",
+            "type": "Annotated[str, Form(min_length=1, max_length=256)]"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "home",
+        "async": true,
+        "decorators": [
+          "router.get('')"
+        ],
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "StaffIdentityDependency"
+          }
+        ],
+        "returns": "Response"
+      },
+      {
+        "name": "logout",
+        "async": true,
+        "decorators": [
+          "router.post('/logout')"
+        ],
+        "parameters": [
+          {
+            "name": "identity",
+            "type": "StaffIdentityDependency"
+          },
+          {
+            "name": "state",
+            "type": "AppStateDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          },
+          {
+            "name": "csrf",
+            "type": "Annotated[str, Form()]"
+          }
+        ],
+        "returns": "Response"
+      }
+    ]
+  },
+  "src/chathat/staff/templates/auth_layout.html": {
+    "summary": "Staff authentication layout with a localized heading, inline errors and a form block on the shared application base."
+  },
+  "src/chathat/staff/templates/dashboard_layout.html": {
+    "summary": "Staff dashboard header with staff branding, active navigation, language and theme controls and a workspace block."
+  },
+  "src/chathat/staff/templates/home.html": {
+    "summary": "Restricted staff home with a platform operator badge and CSRF-protected sign-out form."
+  },
+  "src/chathat/staff/templates/login.html": {
+    "summary": "Localized staff username and password form in the staff authentication layout."
+  },
+  "src/chathat/staff/tests/__init__.py": {
+    "summary": "Marks the chathat.staff.tests package.",
+    "namespace": "chathat.staff.tests"
+  },
+  "src/chathat/staff/tests/infrastructure/__init__.py": {
+    "summary": "Marks the chathat.staff.tests.infrastructure package.",
+    "namespace": "chathat.staff.tests.infrastructure"
+  },
+  "src/chathat/staff/tests/infrastructure/access.cjs": {
+    "summary": "Playwright journey through Nginx for staff origin and CSRF checks, access, navigation, theme persistence, mobile Arabic layout, staff sign-in redirects and language switching.",
+    "functions": [
+      {
+        "name": "compose",
+        "parameters": [
+          {
+            "name": "args"
+          },
+          {
+            "name": "input"
+          }
+        ]
+      },
+      {
+        "name": "journey",
+        "async": true
+      }
+    ]
+  },
+  "src/chathat/staff/tests/infrastructure/browser.yaml": {
+    "summary": "Disposable browser stack with shared static assets, private PostgreSQL and a public origin supplied from the random loopback Nginx port."
+  },
+  "src/chathat/staff/tests/routes/__init__.py": {
+    "summary": "Marks the chathat.staff.tests.routes package.",
+    "namespace": "chathat.staff.tests.routes"
+  },
+  "src/chathat/staff/tests/routes/test_access.py": {
+    "summary": "Checks staff form validation, redaction, origin, staff and customer isolation, session redirects, error recovery, bootstrap, concurrent logout, revocation, audit history and demo guards.",
+    "namespace": "chathat.staff.tests.routes.test_access",
+    "functions": [
+      {
+        "name": "staff_config",
+        "parameters": [
+          {
+            "name": "url",
+            "type": "URL"
+          }
+        ],
+        "returns": "Config"
+      },
+      {
+        "name": "command",
+        "async": true,
+        "parameters": [
+          {
+            "name": "url",
+            "type": "URL"
+          },
+          {
+            "name": "action",
+            "type": "str"
+          },
+          {
+            "name": "password",
+            "type": "str",
+            "default": "''"
+          },
+          {
+            "name": "username",
+            "kind": "keyword_only",
+            "type": "str",
+            "default": "'tester'"
+          }
+        ],
+        "returns": "bool"
+      },
+      {
+        "name": "check_history",
+        "async": true,
+        "parameters": [
+          {
+            "name": "url",
+            "type": "URL"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_staff_login_form_validation",
+        "returns": "None"
+      },
+      {
+        "name": "test_concurrent_staff_logout_records_one_revocation",
+        "returns": "None"
+      },
+      {
+        "name": "test_staff_access",
+        "returns": "None"
+      },
+      {
+        "name": "test_demo_refuses_test_databases",
+        "returns": "None"
+      },
+      {
+        "name": "test_server_rechecks_access",
+        "decorators": [
+          "pytest.mark.parametrize('failure', ['expired', 'permission', 'disabled'])"
+        ],
+        "parameters": [
+          {
+            "name": "failure",
+            "type": "str"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "nginx/static/language.js": {
+    "summary": "Sets the shared language cookie, localizes form validity messages, warns about unsaved changes and preserves invitation acceptance during reload."
+  },
+  "src/chathat/localization/tests/infrastructure/language.cjs": {
+    "summary": "Playwright checks for language changes, mobile RTL, 404 recovery, inline errors, HTMX session redirects, unsaved text and selection warnings, and invitations.",
+    "functions": [
+      {
+        "name": "checkLanguage",
+        "async": true,
+        "parameters": [
+          {
+            "name": "owner"
+          }
+        ]
+      }
+    ]
+  },
+  "src/chathat/localization/__init__.py": {
+    "summary": "Marks the chathat.localization package.",
+    "namespace": "chathat.localization"
+  },
+  "src/chathat/localization/catalogs/__init__.py": {
+    "summary": "Marks the chathat.localization.catalogs package.",
+    "namespace": "chathat.localization.catalogs"
+  },
+  "src/chathat/localization/catalogs/ar.py": {
+    "summary": "Arabic UI messages grouped by feature, including permissions, shared roles, page errors and form feedback.",
+    "namespace": "chathat.localization.catalogs.ar"
+  },
+  "src/chathat/localization/catalogs/en.py": {
+    "summary": "English UI messages grouped by feature, including permissions, shared roles, page errors and form feedback.",
+    "namespace": "chathat.localization.catalogs.en"
+  },
+  "src/chathat/localization/services/__init__.py": {
+    "summary": "Marks the chathat.localization.services package.",
+    "namespace": "chathat.localization.services"
+  },
+  "src/chathat/localization/services/templates.py": {
+    "summary": "Selects a language catalog for Jinja and inline feedback. Configures shared templates with an optional feature directory.",
+    "namespace": "chathat.localization.services.templates",
+    "functions": [
+      {
+        "name": "catalog",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "tuple[str, dict[str, dict[str, str]]]"
+      },
+      {
+        "name": "language_context",
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          }
+        ],
+        "returns": "dict[str, object]"
+      },
+      {
+        "name": "localized_templates",
+        "parameters": [
+          {
+            "name": "directory",
+            "type": "Path | None",
+            "default": "None"
+          }
+        ],
+        "returns": "Jinja2Templates"
+      }
+    ]
+  },
+  "src/chathat/localization/tests/__init__.py": {
+    "summary": "Marks the chathat.localization.tests package.",
+    "namespace": "chathat.localization.tests"
+  },
+  "src/chathat/localization/tests/infrastructure/__init__.py": {
+    "summary": "Marks the chathat.localization.tests.infrastructure package.",
+    "namespace": "chathat.localization.tests.infrastructure"
+  },
+  "src/chathat/localization/tests/services/__init__.py": {
+    "summary": "Marks the chathat.localization.tests.services package.",
+    "namespace": "chathat.localization.tests.services"
+  },
+  "src/chathat/localization/tests/services/test_templates.py": {
+    "summary": "Checks catalog parity, safe dictionary keys and language cookie selection independently of browser language.",
+    "namespace": "chathat.localization.tests.services.test_templates",
+    "functions": [
+      {
+        "name": "test_translation_keys_match",
+        "returns": "None"
+      },
+      {
+        "name": "test_language_uses_only_supported_cookie",
+        "parameters": [
+          {
+            "name": "cookie",
+            "type": "str"
+          },
+          {
+            "name": "expected",
+            "type": "str"
+          }
+        ],
+        "returns": "None",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ]
       }
     ]
   }

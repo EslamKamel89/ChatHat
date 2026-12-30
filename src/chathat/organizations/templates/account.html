@@ -1,49 +1,46 @@
 {% extends "dashboard_layout.html" %}
-{% block title %}Account settings · ChatHat{% endblock %}
+{% block title %}{{ t.common.account }} · ChatHat{% endblock %}
 {% block workspace %}
   <main class="mx-auto max-w-2xl px-5 py-8 sm:py-14">
     <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
-      Account settings
+      {{ t.common.account }}
     </h1>
     <p class="mt-2 wrap-anywhere text-base-content/75">
-      Signed in as <strong>{{ email }}</strong>
+      {{ t.account.signed_in }}
+      <strong><bdi dir="ltr">{{ email }}</bdi></strong>
     </p>
     <section
       class="mt-8 rounded-3xl border border-base-300 bg-base-100 p-6 sm:p-8"
       aria-labelledby="google-title"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="google-title" class="text-xl font-bold">Google sign-in</h2>
+        <h2 id="google-title" class="text-xl font-bold">
+          {{ t.account.google }}
+        </h2>
         {% if google_linked %}
-          <span class="badge badge-soft badge-success">Connected</span>
+          <span class="badge badge-soft badge-success"
+            >{{ t.account.connected }}</span
+          >
         {% else %}
-          <span class="badge badge-soft">Not connected</span>
+          <span class="badge badge-soft">{{ t.account.disconnected }}</span>
         {% endif %}
       </div>
       {% if not google_enabled %}
-        <p class="mt-4">Google sign-in is disabled on this server.</p>
+        <p class="mt-4">{{ t.account.disabled }}</p>
       {% elif google_linked %}
-        <p class="mt-4">
-          You can sign in to this workspace with your linked Google account.
-        </p>
+        <p class="mt-4">{{ t.account.linked }}</p>
       {% else %}
-        <p class="mt-4 text-base-content/75">
-          Choose the Google account with the same verified email as your ChatHat
-          account. You can still sign in with your password.
-        </p>
+        <p class="mt-4 text-base-content/75">{{ t.account.guide }}</p>
         {% set reason = request.query_params.get("google_error") %}
         {% if reason %}
           <p
             role="alert"
             class="mt-4 rounded-xl bg-error/10 p-4 text-sm text-error"
           >
-            {% if reason == "conflict" %}
-              This Google account couldn’t be linked. Check that the emails
-              match and the Google account isn’t already linked elsewhere.
-            {% elif reason == "unavailable" %}
-              Google is unavailable. Try again later.
+            {% if reason in ("conflict", "unavailable") %}
+              {{ t.account[reason] }}
             {% else %}
-              Linking didn’t finish. Try again when you’re ready.
+              {{ t.account.retry }}
             {% endif %}
           </p>
         {% endif %}
@@ -56,7 +53,7 @@
           hx-swap="none"
         >
           <button type="submit" class="btn btn-primary rounded-xl">
-            Link Google account
+            {{ t.account.link }}
           </button>
           <p class="mt-2 text-sm text-error" role="alert" x-text="error"></p>
         </form>

@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}ChatHat · AI chat for your website{% endblock %}
+{% block title %}ChatHat · {{ t.landing.title }}{% endblock %}
 {% block page %}
   {% macro action(label, classes) %}
     <a
       href="{{ '/dashboard/view' if signed_in else '/register' }}"
       class="btn rounded-full {{ classes }}"
     >
-      {{ 'Go to dashboard' if signed_in else label }}
+      {{ t.landing.go if signed_in else label }}
       <svg
-        class="hidden size-4 sm:block"
+        class="hidden size-4 sm:block rtl:-scale-x-100"
         aria-hidden="true"
         viewBox="0 0 20 20"
         fill="none"
@@ -20,15 +20,17 @@
     </a>
   {% endmacro %}
   {% macro links() %}
-    <a class="hover:text-primary hover:underline" href="#features">Features</a>
+    <a class="hover:text-primary hover:underline" href="#features"
+      >{{ t.landing.features }}</a
+    >
     <a class="hover:text-primary hover:underline" href="#how-it-works"
-      >How it works</a
+      >{{ t.common.how }}</a
     >
   {% endmacro %}
   <div class="bg-base-100">
     <header class="border-b border-base-300">
       <nav
-        aria-label="Main"
+        aria-label="{{ t.landing.main }}"
         class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-10"
       >
         <a href="/" class="inline-flex text-primary">{{ brand() }}</a>
@@ -36,16 +38,16 @@
           {{ links() }}
         </div>
         <div class="flex items-center gap-2 sm:gap-4 max-sm:contents">
-          {{ theme_toggle() }}
+          {{ preferences() }}
           <div
             class="flex items-center gap-3 max-sm:w-full max-sm:justify-between"
           >
             {% if not signed_in %}
               <a class="btn btn-ghost btn-sm rounded-full" href="/sign-in"
-                >Sign in</a
+                >{{ t.common.sign_in }}</a
               >
             {% endif %}
-            {{ action('Get started', 'btn-primary btn-sm sm:btn-md') }}
+            {{ action(t.landing.start, 'btn-primary btn-sm sm:btn-md') }}
           </div>
         </div>
       </nav>
@@ -62,22 +64,21 @@
               class="size-2 rounded-full bg-primary"
               aria-hidden="true"
             ></span>
-            Team workspaces available now
+            {{ t.landing.available }}
           </p>
           <h1
             class="max-w-xl text-[clamp(2.35rem,12vw,3rem)] leading-[1.04] font-bold tracking-tight text-balance sm:text-6xl xl:text-7xl"
           >
-            Turn your website into a
-            <span class="text-primary">conversation.</span>
+            {{ t.landing.headline }}
+            <span class="text-primary">{{ t.landing.highlight }}</span>
           </h1>
           <p class="mt-6 max-w-lg text-lg leading-relaxed text-base-content/75">
-            Bring your team together in ChatHat today. Soon, your AI assistant
-            will answer visitors’ questions using your own guides and FAQs.
+            {{ t.landing.intro }}
           </p>
           <div class="mt-8 flex flex-wrap items-center gap-3">
-            {{ action('Create an account', 'btn-primary h-12 px-6 text-base') }}
+            {{ action(t.common.create, 'btn-primary h-12 px-6 text-base') }}
             <a class="btn btn-ghost h-12 rounded-full" href="#how-it-works"
-              >How it works ↓</a
+              >{{ t.common.how }} ↓</a
             >
           </div>
         </div>
@@ -127,10 +128,10 @@
           <figcaption
             class="mb-7 flex items-center justify-between gap-2 text-sm font-medium"
           >
-            <span>Example conversation</span>
+            <span>{{ t.landing.example }}</span>
             <span
               class="rounded-full border border-primary-content/40 px-3 py-1 text-xs"
-              >Preview</span
+              >{{ t.landing.preview }}</span
             >
           </figcaption>
           <div
@@ -155,27 +156,26 @@
                 />
               </svg>
               <div>
-                <p class="font-bold">Trailside Bikes</p>
-                <p class="text-sm text-base-content/70">Shop assistant</p>
+                <p class="font-bold">{{ t.landing.shop }}</p>
+                <p class="text-sm text-base-content/70">
+                  {{ t.landing.assistant }}
+                </p>
               </div>
             </div>
             <div class="mt-5 grid gap-4 text-sm leading-relaxed">
               <p
-                class="max-w-[85%] justify-self-end rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-primary-content"
+                class="max-w-[85%] justify-self-end rounded-2xl rounded-ee-sm bg-primary px-4 py-3 text-primary-content"
               >
-                Can I take a bike out for the weekend?
+                {{ t.landing.question }}
               </p>
               <div
-                class="max-w-[92%] justify-self-start rounded-2xl rounded-bl-sm bg-base-200 p-4"
+                class="max-w-[92%] justify-self-start rounded-2xl rounded-es-sm bg-base-200 p-4"
               >
-                <p>
-                  Yes! Pick it up Friday after 4 pm and bring it back Monday by
-                  10 am. A helmet is included.
-                </p>
+                <p>{{ t.landing.answer }}</p>
                 <p
                   class="mt-3 border-t border-base-300 pt-3 text-xs font-semibold text-primary"
                 >
-                  Source · Weekend rental guide
+                  {{ t.landing.source }}
                 </p>
               </div>
             </div>
@@ -185,17 +185,17 @@
 
       <section id="features" class="bg-base-200">
         <div class="mx-auto max-w-7xl px-5 py-16 sm:px-10 lg:py-20">
-          <p class="font-semibold text-primary">Coming soon</p>
+          <p class="font-semibold text-primary">{{ t.landing.soon }}</p>
           <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            What we’re building
+            {{ t.landing.building }}
           </h2>
           <div class="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {%
               for title, description, icon in [
-                ('Custom chatbots', 'Choose a name, tone and greeting that sound like your team.', 'M4 5h16v12H9l-5 4z M9 10v1m6-1v1'),
-                ('Knowledge bases', 'Keep your guides and FAQs together so answers come from your material.', 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'),
-                ('Website widget', 'Add a chat window to your site with a small embed snippet.', 'M3 4h18v16H3z M3 9h18M7 6.5h.1M10 6.5h.1'),
-                ('Chat insights', 'Review conversations to find questions your guides don’t cover.', 'M4 4v16h16M9 15v-4m5 4V6m5 9V9')
+                (t.landing.bots, t.landing.bots_text, 'M4 5h16v12H9l-5 4z M9 10v1m6-1v1'),
+                (t.landing.knowledge, t.landing.knowledge_text, 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'),
+                (t.landing.widget, t.landing.widget_text, 'M3 4h18v16H3z M3 9h18M7 6.5h.1M10 6.5h.1'),
+                (t.landing.insights, t.landing.insights_text, 'M4 4v16h16M9 15v-4m5 4V6m5 9V9')
               ]
             %}
               <article
@@ -227,16 +227,16 @@
         id="how-it-works"
         class="mx-auto max-w-7xl px-5 py-16 sm:px-10 lg:py-24"
       >
-        <p class="font-semibold text-primary">How it works</p>
+        <p class="font-semibold text-primary">{{ t.common.how }}</p>
         <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-          How you’ll build your assistant
+          {{ t.landing.steps }}
         </h2>
         <ol class="mt-10 grid gap-8 md:grid-cols-3">
           {%
             for title, description in [
-              ('Upload your guides', 'Start with the documents your team uses to answer everyday questions.'),
-              ('Customize your chatbot', 'Set its voice and decide when it should direct visitors to your team.'),
-              ('Embed it on your site', 'Paste the widget snippet into your site so visitors can start chatting.')
+              (t.landing.upload, t.landing.upload_text),
+              (t.landing.customize, t.landing.customize_text),
+              (t.landing.embed, t.landing.embed_text)
             ]
           %}
             <li class="border-t border-base-300 pt-5">
@@ -258,13 +258,11 @@
         >
           <div class="py-12">
             <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-              Start with your team
+              {{ t.landing.team }}
             </h2>
-            <p class="mt-3">
-              Set up your workspace and invite teammates today.
-            </p>
+            <p class="mt-3">{{ t.landing.invite }}</p>
             <div class="mt-6">
-              {{ action('Create your account', 'border-base-100 bg-base-100 text-primary hover:bg-base-200') }}
+              {{ action(t.auth.create, 'border-base-100 bg-base-100 text-primary hover:bg-base-200') }}
             </div>
           </div>
           <div class="hidden w-72 md:block">{{ conversation() }}</div>
@@ -275,12 +273,15 @@
       class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-10 sm:px-10"
     >
       <a class="inline-flex text-primary" href="/">{{ brand() }}</a>
-      <nav aria-label="Footer" class="flex flex-wrap gap-5 text-sm font-medium">
+      <nav
+        aria-label="{{ t.landing.footer }}"
+        class="flex flex-wrap gap-5 text-sm font-medium"
+      >
         {{ links() }}
         {% if signed_in %}
-          <a href="/dashboard/view">Dashboard</a>
+          <a href="/dashboard/view">{{ t.common.dashboard_short }}</a>
         {% else %}
-          <a href="/sign-in">Sign in</a>
+          <a href="/sign-in">{{ t.common.sign_in }}</a>
         {% endif %}
       </nav>
     </footer>

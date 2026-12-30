@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: dockerfiles/Dockerfile.api
     init: true
+    environment:
+      CHATHAT_PUBLIC_ORIGIN: "${CHATHAT_PUBLIC_ORIGIN-http://127.0.0.1:8000}"
     healthcheck:
       test:
         - CMD

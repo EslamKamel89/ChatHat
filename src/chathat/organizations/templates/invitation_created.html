@@ -1,14 +1,14 @@
 <div class="grid gap-3 rounded-2xl bg-base-200 p-4" x-data="invitationLink()">
-  <p class="font-semibold">Invitation ready</p>
-  <p class="text-base-content/75">
-    Share this single-use link only with the recipient. It expires in 48 hours.
-  </p>
+  <p class="font-semibold">{{ t.invite.ready }}</p>
+  <p class="text-base-content/75">{{ t.invite.share }}</p>
   <label class="grid min-w-0 gap-2 font-medium"
-    >Invitation link
+    >{{ t.invite.link }}
     <input
       class="input w-full rounded-xl bg-base-100 focus:outline-primary"
       type="text"
+      dir="ltr"
       readonly
+      data-invitation-link
       value="{{ invitation_path }}"
       x-ref="link"
       x-init="expand($el)"
@@ -18,8 +18,10 @@
     type="button"
     class="btn btn-primary rounded-xl"
     @click="copy"
-    x-text="copied ? 'Copied' : 'Copy link'"
+    x-text="copied ? $el.dataset.copied : $el.dataset.copy"
+    data-copied="{{ t.invite.copied }}"
+    data-copy="{{ t.invite.copy_link }}"
   >
-    Copy link
+    {{ t.invite.copy_link }}
   </button>
 </div>

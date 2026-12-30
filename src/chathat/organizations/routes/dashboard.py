@@ -4,7 +4,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import EmailStr
 from sqlmodel import col
 
@@ -15,6 +14,7 @@ from chathat.auth.services.authentication import csrf_token
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.request import require_json
 from chathat.core.dependencies.state import AppStateDependency
+from chathat.localization.services.templates import localized_templates
 from chathat.organizations.dependencies.rbac import (
     CurrentOrganization,
     CurrentRole,
@@ -33,7 +33,7 @@ from chathat.organizations.services.invitations import (
 from chathat.organizations.services.tenant_queries import assignable_roles, tenant_users
 
 router = APIRouter()
-templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
+templates = localized_templates(Path(__file__).resolve().parents[1] / "templates")
 PAGE_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -166,10 +166,7 @@ async def roles_page(
         "roles.html",
         roles=roles.all(),
         members=members.all(),
-        permissions={
-            Permission.ORGANIZATION_READ: "View organization profile",
-            Permission.MEMBERS_READ: "View members",
-        },
+        permissions=Permission,
         csrf=csrf_token(identity.token),
     )
 
@@ -202,7 +199,7 @@ async def organization_page(
             "organization": organization,
             "email": identity.email,
             "is_owner": identity.is_owner,
-            "role_name": role.name if role else None,
+            "role": role,
             "can_read_members": has_permission(identity, role, Permission.MEMBERS_READ),
         },
         headers=PAGE_HEADERS,

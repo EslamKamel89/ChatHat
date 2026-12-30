@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set heading = t.page_error.get(status | string, t.page_error.default) %}
+{% block title %}{{ status }} · {{ heading }} · ChatHat{% endblock %}
+{% block content %}
+  <div role="alert">
+    <span class="badge badge-primary rounded-full px-4 py-3 font-bold" dir="ltr"
+      >{{ status }}</span
+    >
+    <h1 class="mt-5 text-4xl font-bold tracking-tight">{{ heading }}</h1>
+    <p class="mt-4 text-base-content/75">
+      {% if staff_reason in ("invalid", "expired") %}
+        {{ t.staff[staff_reason] }}
+      {% elif status == 403 %}
+        {{ t.page_error.forbidden }}
+      {% elif status == 404 %}
+        {{ t.page_error.missing }}
+      {% elif status == 422 %}
+        {{ t.errors.invalid }}
+      {% else %}
+        {{ t.page_error.retry }}
+      {% endif %}
+    </p>
+  </div>
+  <a
+    class="btn btn-primary mt-8 min-h-12 rounded-xl px-6"
+    href="{{ recovery }}"
+  >
+    {{ recovery_label }}
+    <span aria-hidden="true" class="rtl:-scale-x-100">→</span>
+  </a>
+{% endblock %}

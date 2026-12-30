@@ -1,5 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html
+  lang="{{ lang }}"
+  dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}"
+  data-theme="dark"
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +14,7 @@
     <title>{% block title %}ChatHat{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/app/favicon.svg" />
     <script src="/static/app/theme.js"></script>
+    <script src="/static/app/language.js" defer></script>
     <link rel="stylesheet" href="/static/css/dashboard.css" />
     {% if script_nonce %}
       <script defer src="/static/vendor/htmx.js"></script>
@@ -19,13 +24,30 @@
   </head>
   <body
     class="min-h-dvh bg-base-200 text-base-content antialiased"
-    x-data="requestFeedback()"
-    hx-history="false"
-    @htmx:before-request="error = ''"
-    @htmx:response-error="showError($event.detail.xhr)"
-    @htmx:send-error="showError()"
-    @htmx:timeout="showError()"
+    data-validation="{{ t.validation | tojson | forceescape }}"
+    {% if script_nonce %}
+      data-request-failed="{{ t.errors.failed }}" x-data="requestFeedback()"
+      hx-history="false" @htmx:before-request="error = ''"
+      @htmx:response-error="showError($event.detail.xhr)"
+      @htmx:send-error="showError()" @htmx:timeout="showError()"
+    {% endif %}
   >
+    {% macro preferences() %}
+      <div class="flex shrink-0 items-center gap-2">
+        <button
+          class="btn min-h-11 rounded-full border-base-300 bg-base-100 text-base-content"
+          type="button"
+          data-language-toggle
+          {% if reload_url %}data-reload-url="{{ reload_url }}"{% endif %}
+          data-warning="{{ t.common.warning }}"
+          data-cookie-error="{{ t.common.cookies }}"
+          lang="{{ 'en' if lang == 'ar' else 'ar' }}"
+        >
+          {{ 'English' if lang == 'ar' else 'العربية' }}
+        </button>
+        {{ theme_toggle() }}
+      </div>
+    {% endmacro %}
     {% macro theme_toggle() %}
       <button
         type="button"
@@ -33,7 +55,7 @@
         class="btn btn-circle btn-ghost size-11 shrink-0 border-base-300 bg-base-100 text-base-content"
       >
         <span class="switch-light"
-          ><span class="sr-only">Switch to light theme</span>
+          ><span class="sr-only">{{ t.common.light }}</span>
           <svg
             aria-hidden="true"
             class="size-5"
@@ -49,7 +71,7 @@
             /></svg
         ></span>
         <span class="switch-dark"
-          ><span class="sr-only">Switch to dark theme</span>
+          ><span class="sr-only">{{ t.common.dark }}</span>
           <svg
             aria-hidden="true"
             class="size-5"
@@ -146,11 +168,11 @@
         <div
           class="flex flex-col justify-between gap-6 aurora p-6 sm:p-10 lg:p-14"
         >
-          <div class="flex items-center justify-between gap-2">
-            <a class="inline-flex" href="/" aria-label="ChatHat home"
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <a class="inline-flex" href="/" aria-label="{{ t.common.home }}"
               >{{ brand() }}</a
             >
-            {{ theme_toggle() }}
+            {{ preferences() }}
           </div>
           <div class="mx-auto hidden w-full max-w-md lg:block">
             {{ conversation() }}
@@ -173,15 +195,10 @@
             error: "",
 
             showError(xhr) {
-              this.error = "The request could not be completed. Try again.";
-              if (
-                xhr
-                  ?.getResponseHeader("Content-Type")
-                  ?.includes("application/json")
-              ) {
+              this.error = document.body.dataset.requestFailed;
+              if (xhr?.getResponseHeader("HX-Reswap") === "none") {
                 const { detail } = JSON.parse(xhr.responseText);
-                this.error =
-                  typeof detail === "string" ? detail : "Check your input.";
+                if (typeof detail === "string") this.error = detail;
               }
             },
           };

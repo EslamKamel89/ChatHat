@@ -56,11 +56,11 @@ async def require_identity(
     token = read_token(request, secure_cookies(state.config))
     if not token:
         pr("Session cookie missing or malformed", "auth.session.rejected")
-        raise sign_in_required(request)
+        raise SignInRequired()
     user = await find_session_user(session, token)
     if user is None or user.id is None:
         pr("No active session matched", "auth.session.rejected")
-        raise sign_in_required(request)
+        raise SignInRequired()
     return Identity(
         user_id=user.id,
         organization_id=user.organization_id,
@@ -71,18 +71,9 @@ async def require_identity(
     )
 
 
-def sign_in_required(request: Request) -> HTTPException:
-    path = request.url.path
-    is_dashboard = path == "/dashboard" or path.startswith("/dashboard/")
-    accepts_html = "text/html" in request.headers.get("accept", "")
-    is_htmx = request.headers.get("HX-Request") == "true"
-
-    if request.method == "GET" and is_dashboard and accepts_html and not is_htmx:
-        return HTTPException(
-            status_code=303,
-            headers={"Location": "/sign-in", "Cache-Control": "no-store"},
-        )
-    return HTTPException(status_code=401, detail="Sign in required")
+class SignInRequired(HTTPException):
+    def __init__(self) -> None:
+        super().__init__(status_code=401, detail="Sign in required")
 
 
 IdentityDependency = Annotated[Identity, Depends(require_identity)]

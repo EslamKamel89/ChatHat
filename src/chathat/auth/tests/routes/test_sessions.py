@@ -70,6 +70,13 @@ def test_large_credential_requests_use_field_validation(client: TestClient) -> N
         assert response.headers["Cache-Control"] == "no-store"
 
 
+def test_customer_credentials_require_json(client: TestClient) -> None:
+    for path in ("/auth/register", "/auth/login", "/invitations/accept"):
+        response = client.post(path, data=CREDENTIALS, headers=REQUEST_HEADERS)
+        assert response.status_code == 415
+        assert response.json() == {"detail": "JSON required"}
+
+
 def test_register_and_login_issue_protected_session(client: TestClient) -> None:
     registered = client.post(
         "/auth/register", json=REGISTRATION, headers=REQUEST_HEADERS
@@ -230,7 +237,11 @@ def test_guest_requests_keep_unauthorized_response(
     fragment = client.get("/dashboard/members", headers={**html, "HX-Request": "true"})
     api = client.get("/dashboard/view", headers={"Accept": "application/json"})
     assert fragment.status_code == 401
+    assert fragment.headers["hx-redirect"] == "/sign-in"
+    assert fragment.headers["cache-control"] == "no-store"
     assert api.status_code == 401
+    assert api.json() == {"detail": "Sign in required"}
+    assert "hx-redirect" not in api.headers
     assert client.post("/dashboard/invitations", headers=html).status_code == 401
     assert client.get("/organizations/me", headers=html).status_code == 401
 
@@ -261,6 +272,10 @@ def test_expired_session_is_rejected_with_cookie_still_present(
     )
     assert expired.status_code == 303
     assert expired.headers["location"] == "/sign-in"
+    for path in ("/dashboard/invitations", "/auth/logout"):
+        fragment = client.post(path, headers={"HX-Request": "true"})
+        assert fragment.status_code == 401
+        assert fragment.headers["hx-redirect"] == "/sign-in"
 
 
 def test_concurrent_registration_keeps_only_one_account(

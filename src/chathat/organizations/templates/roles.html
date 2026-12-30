@@ -1,9 +1,11 @@
 {% extends "dashboard_layout.html" %}
-{% block title %}Roles and permissions · ChatHat{% endblock %}
+{% block title %}{{ t.roles.title }} · ChatHat{% endblock %}
 {% macro grants(selected, readonly=false) %}
   <fieldset class="grid gap-3">
-    <legend class="mb-2 text-sm font-semibold">Permissions</legend>
-    {% for permission, label in permissions.items() %}
+    <legend class="mb-2 text-sm font-semibold">
+      {{ t.roles.permissions }}
+    </legend>
+    {% for permission in permissions %}
       <label class="flex items-center gap-3">
         <input
           class="checkbox checkbox-primary checkbox-sm"
@@ -13,7 +15,7 @@
           {% if permission.value in selected %}checked{% endif %}
           {% if readonly %}disabled{% endif %}
         />
-        {{ label }}
+        {{ t.permissions[permission.value] }}
       </label>
     {% endfor %}
   </fieldset>
@@ -28,11 +30,9 @@
     @htmx:after-request="if ($event.detail.successful) window.location.reload()"
   >
     <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
-      Roles and permissions
+      {{ t.roles.title }}
     </h1>
-    <p class="mt-2 text-base-content/75">
-      Owners have full access. Each member can have one role in this workspace.
-    </p>
+    <p class="mt-2 text-base-content/75">{{ t.roles.intro }}</p>
     <p
       class="alert alert-error sticky top-2 z-10 mt-4"
       role="alert"
@@ -42,24 +42,25 @@
     ></p>
     <div class="mt-7 grid items-start gap-6 lg:grid-cols-2">
       <section class="grid min-w-0 gap-4">
-        <h2 class="text-xl font-bold">Workspace roles</h2>
+        <h2 class="text-xl font-bold">{{ t.roles.workspace }}</h2>
         <form
           class="grid gap-5 rounded-3xl border border-base-300 bg-base-100 p-6"
           hx-post="/organizations/roles"
         >
           <label class="grid gap-2 font-semibold"
-            >New role name
+            >{{ t.roles.name }}
             <input
               name="name"
+              dir="auto"
               class="input w-full rounded-xl font-normal"
-              placeholder="Reader"
+              placeholder="{{ t.roles.reader }}"
               required
               maxlength="80"
               pattern=".*\S.*"
           /></label>
           {{ grants([]) }}
           <button class="btn btn-primary rounded-xl" type="submit">
-            Create role
+            {{ t.roles.create }}
           </button>
         </form>
         {% for role in roles %}
@@ -67,9 +68,11 @@
             class="grid gap-4 rounded-3xl border border-base-300 bg-base-100 p-6"
           >
             <div class="flex items-center justify-between gap-2">
-              <h3 class="font-bold wrap-anywhere">{{ role.name }}</h3>
+              <h3 class="font-bold wrap-anywhere" dir="auto">
+                {{ role_label(role) }}
+              </h3>
               <span class="badge badge-soft badge-primary shrink-0"
-                >{{ "Shared · read only" if role.organization_id is none else "Custom" }}</span
+                >{{ t.roles.readonly if role.organization_id is none else t.roles.custom }}</span
               >
             </div>
             {% if role.organization_id is none %}
@@ -84,17 +87,17 @@
                   class="btn btn-outline btn-primary rounded-xl"
                   type="submit"
                 >
-                  Save permissions
+                  {{ t.roles.save }}
                 </button>
               </form>
             {% endif %}
           </article>
         {% else %}
-          <p>No roles yet. Create one to grant access.</p>
+          <p>{{ t.roles.empty }}</p>
         {% endfor %}
       </section>
       <section class="grid min-w-0 gap-4">
-        <h2 class="text-xl font-bold">Member access</h2>
+        <h2 class="text-xl font-bold">{{ t.roles.access }}</h2>
         <div
           class="divide-y divide-base-300 rounded-3xl border border-base-300 bg-base-100 px-6"
         >
@@ -106,40 +109,36 @@
               <label
                 for="member-{{ member.id }}"
                 class="font-semibold wrap-anywhere"
-                >{{ member.email }}</label
+                ><bdi dir="ltr">{{ member.email }}</bdi></label
               >
               <div class="flex gap-2">
                 <select
                   id="member-{{ member.id }}"
                   class="select min-w-0 flex-1 rounded-xl"
                   name="role_id"
+                  dir="auto"
                 >
-                  <option value="">No role</option>
+                  <option value="">{{ t.roles.none }}</option>
                   {% for role in roles %}
                     <option
                       value="{{ role.id }}"
                       {% if member.role_id == role.id %}selected{% endif %}
                     >
-                      {{ role.name }} ·
-                      {{ "Shared" if role.organization_id is none else "Custom" }}
+                      {{ role_label(role) }} ·
+                      {{ t.roles.shared if role.organization_id is none else t.roles.custom }}
                     </option>
                   {% endfor %}
                 </select>
                 <button class="btn btn-primary rounded-xl" type="submit">
-                  Save role
+                  {{ t.roles.assign }}
                 </button>
               </div>
             </form>
           {% else %}
-            <p class="py-6">
-              Invite a member from the team dashboard to assign a role.
-            </p>
+            <p class="py-6">{{ t.roles.no_members }}</p>
           {% endfor %}
         </div>
-        <p class="text-sm text-base-content/70">
-          Choose No role to remove access granted by a role. Permission changes
-          apply on the next request.
-        </p>
+        <p class="text-sm text-base-content/70">{{ t.roles.remove }}</p>
       </section>
     </div>
   </main>

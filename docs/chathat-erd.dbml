@@ -1,30 +1,35 @@
 Project ChatHat {
   database_type: 'PostgreSQL'
   Note: '''
-  Shows the current checkout followed by proposed tables from the product spec and implementation plan. The current section covers scoped roles (0005), audit events (0006) and owner invitations (0007). Planned types, columns and examples are illustrative.
-  Example throughout: North Bicycle Studio (organization 42) publishes its Repair Desk bot, uploads a repair policy, and answers a visitor asking about a tune-up.
-  Tenant-owned relationships use organization-scoped keys or validated tenant-owned parents. Every read and write still requires server-side authorization.
-  Scalar foreign keys are inline. Composite keys are actual DBML references immediately after the source tables, with the participating columns documented inline. DBML also requires a separate reference for the existing session delete cascade.
-  LangGraph owns the actual checkpoint tables. Conversation thread IDs bind to that store logically. Complete messages, response state, and the rolling summary and its cursor live in checkpoint state. Redis/Celery, object storage, and payment services are external systems.
+  The current section describes PostgreSQL after Alembic 0008_staff_access, including migration bookkeeping. Migration 0001 installs the vector extension. No current application column stores an embedding.
+  All examples are fictional. Maya owns North Bicycle Studio (42), Sam joins as a member (102), and Alex (8) administers ChatHat independently. Times are UTC. Digests and vectors are abbreviated for display.
+  Follow the foreign keys to see which identities PostgreSQL checks. Authorization still runs on the server. An organization ID supplied by a browser cannot prove membership.
+  Defaults shown in brackets run in PostgreSQL. Notes identify values supplied by the application, including updated_at changes and access flags. The generated expression for roles.scope_id is recorded in its note.
+  The planned section illustrates a future Repair Desk conversation and its costs. Proposed fields, prices, limits, providers and payloads are examples only. LangGraph owns checkpoint persistence. Object storage, queues and payment services are external.
   '''
 }
 
-// CURRENT CHECKOUT — SQLModel and Alembic 0002 through 0007
+// CURRENT CHECKOUT — migrations 0001 through 0008
+
+Table alembic_version {
+  version_num varchar(32) [pk, note: 'Applied revision identifier. For this linear migration history the row reads 0008_staff_access after upgrade. A database at 0007_invitation_owner lacks the three staff tables.']
+  Note: 'Migration bookkeeping managed by Alembic. Inspect this row to identify the schema revision before troubleshooting a missing table. Application workflows leave it alone.'
+}
 
 Table organizations {
-  id integer [pk, increment, note: 'Tenant key. 42 identifies North Bicycle Studio across its accounts and resources.']
-  name varchar(200) [not null, note: 'Dashboard display name, e.g. North Bicycle Studio.']
-  created_at timestamptz [not null, default: `now()`, note: 'Registration time, e.g. 2026-12-01 09:00 UTC.']
-  updated_at timestamptz [not null, default: `now()`, note: 'Last model-managed change, e.g. after the studio renames its workspace.']
-  Note: 'Current. The customer tenant created when Maya registers North Bicycle Studio.'
+  id integer [pk, increment, note: 'Database-generated tenant key. Maya’s studio is 42. Users, custom roles, invitations and tenant audit events refer to this value even after a rename.']
+  created_at timestamptz [not null, default: `now()`, note: 'PostgreSQL records the transaction start, for example 2026-12-01 09:00 when Maya registers the workspace. This stays fixed across later edits.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Initially the creation time. SQLAlchemy supplies a fresh timestamp on updates such as a rename on 2026-12-02 08:30. Direct SQL does not trigger an automatic refresh.']
+  name varchar(200) [not null, note: 'Workspace label shown in the dashboard. North Bicycle Studio can be renamed. Different tenants may choose the same display name.']
+  Note: 'One customer workspace. Registration creates North Bicycle Studio and its first owner together. An authenticated customer reaches tenant data through their user membership. Platform operators have no row-level membership here.'
 }
 
 Table roles {
-  id integer [pk, increment, note: 'Role identifier, e.g. 12 for North Bicycle Studio’s custom Support Reader.']
-  organization_id integer [ref: > organizations.id, note: '42 for the studio’s custom role. NULL identifies a system-managed shared preset.']
-  scope_id integer [not null, note: 'Stored generated column COALESCE(organization_id, 0). 42 for a custom role and 0 for a shared preset.']
-  name varchar(80) [not null, note: 'Name unique within this scope, e.g. Support Reader. A shared preset and tenant role can have the same name.']
-  permissions jsonb [not null, note: 'JSON array. Current API enum values are organization.read and members.read. Example: ["members.read"]. Storage itself is JSONB.']
+  id integer [pk, increment, note: 'Globally assigned role key. Role 12 is Support Reader in workspace 42. Assignment also stores its scope so a different tenant cannot use that custom role.']
+  organization_id integer [ref: > organizations.id, note: 'Workspace 42 owns Support Reader. NULL marks a shared preset such as Member directory reader. A non-null owner must be a positive organization key.']
+  scope_id integer [not null, note: 'PostgreSQL computes GENERATED ALWAYS AS (COALESCE(organization_id, 0)) STORED. Scope 42 means a custom role. Scope 0 represents shared presets and is never a tenant ID to look up.']
+  name varchar(80) [not null, note: 'Display label unique within scope. Two workspaces can each create Support Reader, but workspace 42 cannot create it twice.']
+  permissions jsonb [not null, note: 'JSON array of grants. ["members.read"] permits directory access in the assigned workspace. The API also accepts organization.read. An empty array grants neither capability.']
 
   indexes {
     organization_id [name: 'ix_roles_organization_id']
@@ -36,24 +41,24 @@ Table roles {
     `organization_id IS NULL OR organization_id > 0` [name: 'ck_roles_positive_organization_scope']
   }
 
-  Note: 'Current since migration 0005. Maya can assign a shared reader preset or a studio-owned custom role. Shared grants still apply only within the assignee’s organization.'
+  Note: 'Reusable permission sets for customer members. Startup seeds Member directory reader and Organization profile reader in shared scope 0. Editing a custom role changes access for members assigned to that role without changing their sessions.'
 }
 
 Table users {
-  id integer [pk, increment, note: 'Account identifier, e.g. 101 for Maya or 102 for Sam.']
-  organization_id integer [not null, ref: > organizations.id, note: 'Required single organization membership. Both Maya and Sam belong to tenant 42.']
-  email varchar(320) [not null, unique, note: 'Globally unique canonical email, e.g. maya@northbikes.example.']
-  password_hash varchar(255) [note: 'Argon2id hash for Maya’s local sign-in. A Google-only account can leave it empty.']
-  google_sub varchar(255) [unique, note: 'Stable Google subject, e.g. a linked Google account for Maya. A matching email alone does not link accounts.']
-  is_owner boolean [not null, note: 'True for Maya, false for Sam. The model defaults to false on creation.']
-  role_scope_id integer [note: 'First half of role FK. 42 for Sam’s studio role or 0 for a shared preset. Both assignment columns are NULL when unassigned.']
-  role_id integer [note: 'Second half of role FK. 12 when Sam holds the custom Support Reader role. Owners have no assignment.']
-  created_at timestamptz [not null, default: `now()`, note: 'When Maya registered or Sam joined.']
-  updated_at timestamptz [not null, default: `now()`, note: 'Last model-managed account change, e.g. when Sam receives a role.']
+  id integer [pk, increment, note: 'Account key. Maya is 101 and Sam is 102. Pairing this ID with organization_id lets invitations constrain their issuer to the correct tenant.']
+  organization_id integer [not null, ref: > organizations.id, note: 'Required membership in exactly one workspace. Both 101 and 102 belong to 42. The server resolves this value from the signed-in account.']
+  email varchar(320) [not null, unique, note: 'Globally unique account address such as sam@northbikes.example. The database rejects empty strings, uppercase letters and surrounding spaces. An address already registered in one workspace cannot register again in another.']
+  is_owner boolean [not null, note: 'Maya has true and Sam has false. The Python model defaults to false. An owner must leave both role columns NULL. PostgreSQL requires a value on insert.']
+  created_at timestamptz [not null, default: `now()`, note: 'Transaction time of account creation. Sam joins on 2026-12-02 10:15 when he accepts invitation 401, later than the workspace creation.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Starts at creation. A model update such as assigning Support Reader at 2026-12-02 10:20 refreshes it. Signing in writes a separate session.']
+  password_hash varchar(255) [note: 'Argon2id verifier for a local password. Sam receives one at invitation acceptance. NULL is possible for a Google-only account. No plaintext password belongs here.']
+  google_sub varchar(255) [unique, note: 'Unique stable Google subject such as 109876543210987654321. NULL until Google is linked. A matching email alone does not establish ownership of the existing account.']
+  role_scope_id integer [note: 'Assignment scope. Sam uses 42 for a local role or 0 for a shared preset. A different tenant ID is rejected. Clearing the role also clears this column.']
+  role_id integer [note: 'Role key paired with role_scope_id. The pair (42, 12) selects Support Reader. Both fields NULL means no assigned role. The separate owner flag still applies.']
 
   indexes {
     organization_id [name: 'ix_users_organization_id']
-    (organization_id, id) [unique]
+    (organization_id, id) [unique, name: 'uq_users_organization_id']
   }
 
   checks {
@@ -62,77 +67,109 @@ Table users {
     `NOT is_owner OR (role_scope_id IS NULL AND role_id IS NULL)` [name: 'ck_users_owner_has_no_assigned_role']
   }
 
-  Note: 'Current dashboard account. The checkout represents membership here and adds scoped role assignment in migration 0005.'
+  Note: 'One customer dashboard identity. Owners and members share this table. A customer can have local credentials, a Google identity or both. A customer owner cannot enter the staff workspace using this account.'
 }
 Ref fk_users_role_scope_role_id: users.(role_scope_id, role_id) > roles.(scope_id, id)
 
 Table invitations {
-  id integer [pk, increment, note: 'Invitation identifier, e.g. 401 for Sam’s invite.']
-  organization_id integer [not null, ref: > organizations.id, note: 'Tenant 42 issued the invitation. Also the first half of the issuer FK.']
-  invited_by_user_id integer [not null, note: 'Second half of the issuer FK. Maya (101) must belong to tenant 42.']
-  token_digest varchar(64) [not null, unique, note: 'Digest of the one-time token sent to Sam. Only the digest is stored.']
-  email varchar(320) [not null, note: 'Invited mailbox, e.g. sam@northbikes.example.']
-  is_owner boolean [not null, default: false, note: 'True when acceptance creates an organization owner. Existing invitations default to member access.']
-  expires_at timestamptz [not null, note: 'Cutoff after which Sam must obtain a new invitation.']
-  accepted_at timestamptz [note: 'NULL until Sam accepts. A timestamp records acceptance.']
-  created_at timestamptz [not null, default: `now()`, note: 'When Maya issued the invitation.']
-  updated_at timestamptz [not null, default: `now()`, note: 'Last model-managed change, e.g. acceptance.']
+  id integer [pk, increment, note: 'Invitation record 401 identifies the offer sent to Sam. Audit events retain this number as text even after the link is consumed.']
+  organization_id integer [not null, ref: > organizations.id, note: 'Workspace 42 will receive the account. Also part of the composite issuer reference, preventing a user in another workspace from issuing this row.']
+  invited_by_user_id integer [not null, note: 'Maya, user 101, issued the link. The pair (42, 101) must exist in users. The application checks the authority to invite.']
+  token_digest varchar(64) [not null, unique, note: 'Unique SHA-256 hex digest such as b4cd…0812. The invitation link carries the raw secret. The acceptance handler hashes it to find and lock the matching row.']
+  email varchar(320) [not null, note: 'Lowercase destination sam@northbikes.example. Acceptance copies this address to the account. An existing user with the same address blocks creation.']
+  expires_at timestamptz [not null, note: 'Absolute 48-hour deadline. A link issued on 2026-12-02 10:00 expires on 2026-12-04 10:00 even if accepted_at is still NULL.']
+  accepted_at timestamptz [note: 'NULL while unused. Sam accepts at 2026-12-02 10:15. This timestamp, the new account and the acceptance audit event commit together. Replay is rejected.']
+  created_at timestamptz [not null, default: `now()`, note: 'Issuance transaction time, for example 2026-12-02 10:00. It records when the offer was created. It says nothing about email delivery.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Model-managed change time. Initially 10:00, then approximately 10:15 when acceptance updates the row. Expiration alone performs no write.']
+  is_owner boolean [not null, default: false, note: 'PostgreSQL and the model default to false for a member like Sam. True grants owner access at acceptance. The migration also gives pre-existing invitations the member default.']
 
   indexes {
     organization_id [name: 'ix_invitations_organization_id']
   }
 
-  Note: 'Owners can issue an expiring, single-use invitation link for an owner or a member.'
+  Note: 'A single-use offer to join one workspace. Acceptance locks the invitation and checks expiry and prior use. If account creation conflicts, the transaction rolls back and the invitation stays unconsumed.'
 }
 Ref fk_invitations_organization_id_invited_by_user_id: invitations.(organization_id, invited_by_user_id) > users.(organization_id, id)
 
 Table auth_sessions {
-  token_digest varchar(64) [pk, note: 'Digest of Maya’s opaque dashboard cookie. The raw cookie is kept by the browser.']
-  user_id integer [not null, note: 'Maya’s account 101. FK to users.id with ON DELETE CASCADE.']
-  expires_at timestamptz [not null, note: 'Time Maya’s current dashboard session stops authorizing requests.']
-  created_at timestamptz [not null, default: `now()`, note: 'When Maya signs in and receives this session.']
-  updated_at timestamptz [not null, default: `now()`, note: 'Timestamp maintained when the session row changes.']
+  token_digest varchar(64) [pk, note: 'Primary lookup key derived from the customer cookie using SHA-256. A value such as 3c71…2d90 represents one browser session. The original random token stays in the browser.']
+  user_id integer [not null, note: 'User 101 identifies Maya. Deleting that account cascades to its sessions. Each authenticated request resolves the current workspace and permissions through the account.']
+  expires_at timestamptz [not null, note: 'Fixed eight-hour deadline. A session issued on 2026-12-01 at 09:00 stops authorizing requests at 17:00. Sign-out can invalidate it earlier.']
+  created_at timestamptz [not null, default: `now()`, note: 'Database time of session creation, for example 2026-12-01 09:00 on registration. Another browser receives its own row and timestamp.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Defaults to creation time and changes on model updates. Reading the dashboard does not refresh this timestamp or extend the session.']
 
   indexes {
     user_id [name: 'ix_auth_sessions_user_id']
   }
 
-  Note: 'Current PostgreSQL-backed dashboard sessions for password and Google sign-in. Authorization resolves the current user and organization from this session.'
+  Note: 'PostgreSQL sessions for customer password and Google authentication. Several sessions may refer to Maya. Revoking one removes its digest. Staff login uses a separate cookie and staff_sessions.'
 }
 Ref fk_auth_sessions_user_id_users: auth_sessions.user_id > users.id [delete: cascade]
 
 Table google_oauth_flows {
-  state_digest varchar(64) [pk, note: 'Digest of the random state used to correlate Maya’s redirect and callback.']
-  expires_at timestamptz [not null, note: 'Short expiry for Maya’s pending Google callback.']
-  organization_name varchar(200) [note: 'North Bicycle Studio if Maya requests fresh setup. Empty for returning sign-in and linking.']
-  link_session_digest varchar(64) [note: 'Digest binding a link flow to Maya’s initiating dashboard session. Compared at runtime.']
+  state_digest varchar(64) [pk, note: 'SHA-256 digest of the random redirect state, abbreviated 7ac1…26bd. A matching callback consumes the row once to prevent replay.']
+  expires_at timestamptz [not null, note: 'Ten minutes after starting the flow. A redirect initiated at 2026-12-01 09:05 must return before 09:15. Starting another flow also clears expired rows.']
+  organization_name varchar(200) [note: 'Requested workspace name such as North Bicycle Studio for new-account setup. NULL for a returning login or account linking. This input provides no access to an existing tenant.']
+  link_session_digest varchar(64) [note: 'For account linking, the digest of Maya’s initiating dashboard session, such as 3c71…2d90. Checked at runtime without a foreign key. NULL for ordinary sign-in.']
 
   indexes {
     expires_at [name: 'ix_google_oauth_flows_expires_at']
   }
 
-  Note: 'Current one-time OAuth flow state. A verified callback consumes the flow before completing sign-in or linking.'
+  Note: 'Temporary state for a Google redirect. The callback consumes matching unexpired state before exchanging the authorization code. A failed exchange can therefore require a fresh flow. No Google access token is stored here.'
 }
 
 Table audit_events {
-  id bigint [pk, increment, note: 'Event identifier, e.g. 801 for Sam’s role assignment.']
-  organization_id integer [ref: > organizations.id, note: 'Target tenant 42 for a member assignment. NULL for an event with no tenant target.']
-  actor_user_id integer [note: 'Historical dashboard actor identifier, e.g. Maya 101. Empty for a staff action.']
-  actor_operator_id bigint [note: 'Reserved for future platform operator actions.']
-  action varchar(80) [not null, note: 'Action key, e.g. member.role_changed or invitation.created.']
-  target_kind varchar(80) [not null, note: 'Type of object affected, e.g. user or organization.']
-  target_id varchar(100) [not null, note: 'Historical target key, e.g. 102 for Sam. Its type is given by target_kind.']
-  details jsonb [not null, note: 'Small before/after snapshot, e.g. role 12 replaces an empty assignment. Excludes credentials.']
-  created_at timestamptz [not null, default: `now()`, note: 'Transaction start time.']
+  id bigint [pk, increment, note: 'Sequence-generated history key. Event 801 records Maya assigning Support Reader to Sam. Its number is independent of invitation and staff event IDs.']
+  organization_id integer [ref: > organizations.id, note: 'Workspace affected by the change. Event 801 belongs to 42. The column permits NULL for events without a tenant target.']
+  actor_user_id integer [note: 'Historical customer actor. Maya 101 assigns the role, while Sam 102 is the actor when accepting his invitation. This nullable identifier has no user foreign key.']
+  actor_operator_id bigint [note: 'Nullable bigint reserved for a platform actor. NULL for Maya’s change. No foreign key to platform_operators exists. Current bootstrap and staff login actions go to staff_events.']
+  action varchar(80) [not null, note: 'Application event name such as member.role_changed, role.created, invitation.created or invitation.accepted. Use it to interpret details.']
+  target_kind varchar(80) [not null, note: 'Resource category. For member.role_changed this is user. Other current examples are role and invitation. It determines how to interpret target_id.']
+  target_id varchar(100) [not null, note: 'Historical resource identifier stored as text. The value "102" refers to Sam when target_kind is user. There is no polymorphic database foreign key.']
+  details jsonb [not null, note: 'Action-specific JSON. Assigning Sam to role 12 stores {"before":[null,null],"after":[42,12]}. A member invitation stores {"is_owner":false}. Keep credentials and link secrets out.']
+  created_at timestamptz [not null, default: `now()`, note: 'Database transaction start time. Event 801 at 2026-12-02 10:20 accompanies the role assignment. It becomes durable when the transaction commits.']
 
   indexes {
     organization_id [name: 'ix_audit_events_organization_id']
   }
 
-  Note: 'Current since migration 0006. Records role and invitation changes. Actor and target IDs are historical values without foreign keys.'
+  Note: 'Tenant access history. Read actor, action and target together to distinguish who made a change from whom it affected. The organization reference is enforced, while actor and target identifiers remain historical values.'
 }
 
-// PLANNED — logical schema, subject to lesson and design decisions
+Table platform_operators {
+  id integer [pk, increment, note: 'Internal staff key. Alex is operator 8. The number belongs to the staff namespace even if a customer also has user ID 8.']
+  username varchar(64) [not null, unique, note: 'Sign-in name such as alex.ops. Bootstrap accepts 3–64 lowercase letters, digits, dots, underscores or hyphens with a letter first. Repeating create leaves the original credentials intact.']
+  password_hash varchar(255) [not null, note: 'Argon2id verifier produced from the hidden bootstrap prompt. A stored value starts with $argon2id$. Excluded from normal model serialization and staff events.']
+  can_access_staff boolean [not null, note: 'Bootstrap sets false on creation and true on authorize. The server requires true on login and every protected request. No database default.']
+  disabled boolean [not null, note: 'Initially false in application code. Disable sets true, clears the grant and revokes every session for operator 8. Bootstrap refuses to authorize a disabled account again.']
+
+  Note: 'One internal identity per username. Alex can enter the staff workspace only after a separate grant. No customer membership, organization ID or tenant role is attached. The bootstrap command relies on trusted shell access.'
+}
+
+Table staff_sessions {
+  token_digest varchar(64) [pk, note: 'SHA-256 digest of the opaque staff cookie, shown as a12f…90b4. Login replaces the session presented by this browser. A customer cookie cannot authenticate a staff request.']
+  operator_id integer [not null, ref: > platform_operators.id, note: 'Alex is operator 8. Several browsers can hold separate sessions for 8. The index supports deleting them together on disable. There is no delete cascade.']
+  expires_at timestamptz [not null, note: 'Absolute cutoff. A login at 2026-12-04 08:00 expires at 16:00 that day. A request at the cutoff fails even if the browser still sends its cookie.']
+
+  indexes {
+    operator_id [name: 'ix_staff_sessions_operator_id']
+  }
+
+  Note: 'One row per issued staff session until removed. The workspace joins this row to the operator to check expiry, permission and disabled status. Sign-out requires the session CSRF token and removes just that session.'
+}
+
+Table staff_events {
+  id integer [pk, increment, note: 'Database sequence key. Event 1203 can record a successful login after creation 1201 and authorization 1202. Gaps in the sequence are possible.']
+  actor varchar(64) [not null, note: 'Text label bootstrap for command-line changes or operator:8 for Alex signing in or out. The bootstrap label alone cannot identify the individual shell administrator.']
+  action varchar(32) [not null, note: 'Current writers emit create, authorize, disable, login or logout. PostgreSQL stores text. An unchanged bootstrap replay produces no extra event.']
+  target_id integer [not null, ref: > platform_operators.id, note: 'Operator affected by the action. For bootstrap disabling Alex, this is 8 even though the actor is bootstrap. The required foreign key keeps the target resolvable.']
+  created_at timestamptz [not null, default: `now()`, note: 'PostgreSQL transaction start time, for example 2026-12-04 08:00:00 for the login. The event becomes visible to other transactions on commit.']
+
+  Note: 'History of successful staff account and session changes. Each event commits with its corresponding change. A denied login creates no row. Customer role and invitation events live separately in audit_events.'
+}
+
+// PLANNED — illustrative designs only, absent from the current PostgreSQL schema
 
 Enum availability_mode {
   automatic [note: 'Use the configured local business hours.']
@@ -196,18 +233,11 @@ Enum credit_event_kind {
   adjustment
 }
 
-Table platform_operators {
-  id bigint [pk, increment, note: 'Internal staff identity, e.g. operator 8 who provisions the studio’s development plan.']
-  email varchar(320) [not null, unique, note: 'Staff account mailbox, e.g. operator@example.org. The operator authentication implementation is open.']
-  permissions jsonb [not null, note: 'Staff permission grants. Manual plan provisioning is an example capability. Exact permission names are open.']
-  Note: 'Planned. Separate staff identity for platform-only workflows under AUTH-010. It has no customer organization membership.'
-}
-
 Table industry_templates {
   id bigint [pk, increment, note: 'Template key, e.g. 5 for Repair Shop.']
   name varchar(120) [not null, note: 'Template picker label, e.g. Repair Shop.']
-  defaults jsonb [not null, note: 'Copyable starter settings, e.g. explain repair turnaround and offer a contact link.']
-  Note: 'Planned. Starting configuration copied into a chatbot draft. Later edits to the template do not change existing bots.'
+  defaults jsonb [not null, note: 'Copyable starter settings, e.g. explain repair turnaround and offer a contact link. For example, {"language":"en","support_action":"book_service"}.']
+  Note: 'Planned. Starting configuration copied into a chatbot draft. Later edits to the template do not change existing bots. Maya selects Repair Shop once. She can then customize the booking action for her own studio.'
 }
 
 Table chatbots {
@@ -216,12 +246,12 @@ Table chatbots {
   public_id varchar(100) [not null, unique, note: 'Public embed identifier, e.g. bot_north_repair. Provides no dashboard authority.']
   name varchar(120) [not null, note: 'Maya’s dashboard label, e.g. Repair Desk.']
   template_id bigint [ref: > industry_templates.id, note: 'Optional provenance, e.g. Repair Shop template 5.']
-  enabled boolean [not null, note: 'False when Maya disables new public conversations.']
+  enabled boolean [not null, note: 'True for the active Repair Desk widget. Maya can set false to stop new public conversations.']
   published_version_id bigint [note: 'Current public configuration, e.g. 702. Scoped FK also includes organization_id and chatbot id.']
   indexes {
     (organization_id, id) [unique]
   }
-  Note: 'Planned. Stable identity for the bot embedded on the studio website. Publishing moves the pointer to an immutable configuration version.'
+  Note: 'Planned. Stable identity for the bot embedded on the studio website. Publishing moves the pointer to an immutable configuration version. The embed keeps its public identifier when Maya publishes a new version. An unpublished draft can have a NULL publication pointer.'
 }
 Ref: chatbots.(organization_id, id, published_version_id) > chatbot_config_versions.(organization_id, chatbot_id, id)
 
@@ -230,16 +260,16 @@ Table chatbot_config_versions {
   organization_id integer [not null, note: 'Tenant 42, verified with chatbot_id through the parent key.']
   chatbot_id bigint [not null, note: 'Repair Desk 601, paired with organization_id in the FK.']
   version_number integer [not null, note: 'Version 2 follows the studio’s initial configuration.']
-  published_at timestamptz [note: 'NULL for a draft. A timestamp identifies a version published for widget use and retained for traces.']
-  settings jsonb [not null, note: 'Snapshot of prompts, business rules, branding, languages, support actions and the managed retrieval strategy. E.g. Ask visitors to book a tune-up using the repairs link.']
-  availability availability_mode [not null, note: 'Automatic, forced_online, or forced_offline. Maya can force the widget offline during an outage.']
+  published_at timestamptz [note: 'NULL for a draft. A timestamp identifies a version published for widget use and retained for traces. For example, 2026-12-03 13:00.']
+  settings jsonb [not null, note: 'Snapshot of prompts, business rules, branding, languages, support actions and the managed retrieval strategy. E.g. Ask visitors to book a tune-up using the repairs link. For example, {"language":"en","booking_path":"/repairs"}.']
+  availability availability_mode [not null, note: 'Automatic, forced_online, or forced_offline. Maya can force the widget offline during an outage. For example, automatic.']
   business_timezone varchar(100) [not null, note: 'IANA timezone, e.g. Africa/Cairo, used to interpret weekly hours.']
-  business_hours jsonb [not null, note: 'Local schedule, e.g. Sunday through Thursday, 09:00–18:00.']
+  business_hours jsonb [not null, note: 'Local schedule, e.g. Sunday through Thursday, 09:00–18:00. For example, {"sun":["09:00","18:00"],"mon":["09:00","18:00"],"tue":["09:00","18:00"],"wed":["09:00","18:00"],"thu":["09:00","18:00"]}.']
   indexes {
     (organization_id, chatbot_id, id) [unique]
     (organization_id, chatbot_id, version_number) [unique]
   }
-  Note: 'Planned. Configuration snapshots associate each answer trace with the version used for that turn, even when a later turn uses a newer publication.'
+  Note: 'Planned. Configuration snapshots associate each answer trace with the version used for that turn, even when a later turn uses a newer publication. Version numbers are unique within a bot. Version 2 for another bot cannot become the publication for Repair Desk.'
 }
 Ref: chatbot_config_versions.(organization_id, chatbot_id) > chatbots.(organization_id, id)
 
@@ -248,12 +278,12 @@ Table chatbot_domains {
   organization_id integer [not null, note: 'Tenant 42, constrained with chatbot_id.']
   chatbot_id bigint [not null, note: 'Repair Desk 601, constrained with organization_id.']
   hostname varchar(253) [not null, note: 'Canonical host pattern, e.g. repairs.northbikes.example.']
-  match_kind domain_match_kind [not null, note: 'Exact host for the repairs site, or wildcard for an approved subdomain pattern.']
-  environment domain_environment [not null, note: 'Production for the public site, or test for explicitly configured staging/localhost.']
+  match_kind domain_match_kind [not null, note: 'Exact host for the repairs site, or wildcard for an approved subdomain pattern. For example, exact.']
+  environment domain_environment [not null, note: 'Production for the public site, or test for explicitly configured staging/localhost. For example, production.']
   indexes {
     (organization_id, chatbot_id, hostname, environment) [unique]
   }
-  Note: 'Planned. Host allowlist checked when a browser loads or uses Repair Desk. Session and tenant checks also apply.'
+  Note: 'Planned. Host allowlist checked when a browser loads or uses Repair Desk. Session and tenant checks also apply. An exact entry for repairs.northbikes.example does not admit shop.northbikes.example. Development access needs its own rule.'
 }
 Ref: chatbot_domains.(organization_id, chatbot_id) > chatbots.(organization_id, id)
 
@@ -264,7 +294,7 @@ Table knowledge_bases {
   indexes {
     (organization_id, id) [unique]
   }
-  Note: 'Planned. Reusable document collection for one studio. Both a Repair Desk bot and a front-desk bot could attach it.'
+  Note: 'Planned. Reusable document collection for one studio. Both a Repair Desk bot and a front-desk bot could attach it. Collection 201 groups policies. Separate attachment rows determine which bots and documents participate.'
 }
 
 Table chatbot_knowledge_bases {
@@ -274,7 +304,7 @@ Table chatbot_knowledge_bases {
   indexes {
     (organization_id, chatbot_id, knowledge_base_id) [pk]
   }
-  Note: 'Planned. Attach Workshop Policies to Repair Desk. This membership limits which knowledge the bot can retrieve.'
+  Note: 'Planned. Attach Workshop Policies to Repair Desk. This membership limits which knowledge the bot can retrieve. The three-column primary key prevents a duplicate attachment. Removing this row leaves collection 201 and its documents intact.'
 }
 Ref: chatbot_knowledge_bases.(organization_id, chatbot_id) > chatbots.(organization_id, id)
 Ref: chatbot_knowledge_bases.(organization_id, knowledge_base_id) > knowledge_bases.(organization_id, id)
@@ -284,7 +314,7 @@ Table documents {
   organization_id integer [not null, ref: > organizations.id, note: 'Tenant 42 owns the file regardless of how many knowledge bases reference it.']
   filename varchar(255) [not null, note: 'Dashboard filename, e.g. repair-policy.pdf.']
   storage_key text [not null, note: 'Object-store locator, e.g. org/42/doc/301/source.']
-  content_sha256 char(64) [not null, note: 'SHA-256 of uploaded bytes. Re-uploading the same policy is detected within tenant 42.']
+  content_sha256 char(64) [not null, note: 'SHA-256 of uploaded bytes. Re-uploading the same policy is detected within tenant 42. For example, 83dc…3b2a.']
   byte_size bigint [not null, note: 'Validated upload size, e.g. 188420 bytes, used for plan checks.']
   media_type varchar(100) [not null, note: 'Validated MIME type such as application/pdf.']
   status document_status [not null, note: 'Pending, processing, ready, failed, or deleting. Deleting immediately removes retrieval eligibility.']
@@ -292,7 +322,7 @@ Table documents {
     (organization_id, id) [unique]
     (organization_id, content_sha256) [unique]
   }
-  Note: 'Planned. Tenant-owned source and upload metadata. Replacing the file creates a new document. Detaching it from one knowledge base leaves it usable by the others.'
+  Note: 'Planned. Tenant-owned source and upload metadata. Replacing the file creates a new document. Detaching it from one knowledge base leaves it usable by the others. The tenant and content hash pair detects duplicates inside one workspace. Another workspace uploading identical bytes gets its own record.'
 }
 
 Table knowledge_base_documents {
@@ -302,7 +332,7 @@ Table knowledge_base_documents {
   indexes {
     (organization_id, knowledge_base_id, document_id) [pk]
   }
-  Note: 'Planned. References the existing canonical document. Attaching the policy to a second knowledge base creates another row here without triggering duplicate embeddings.'
+  Note: 'Planned. References the existing canonical document. Attaching the policy to a second knowledge base creates another row here without triggering duplicate embeddings. The primary key prevents the same file appearing twice in one collection. Both referenced parents must belong to workspace 42.'
 }
 Ref: knowledge_base_documents.(organization_id, knowledge_base_id) > knowledge_bases.(organization_id, id)
 Ref: knowledge_base_documents.(organization_id, document_id) > documents.(organization_id, id)
@@ -311,13 +341,13 @@ Table document_versions {
   id bigint [pk, increment, note: 'Canonical processing version, e.g. 901 for policy 301 with the first embedding model.']
   organization_id integer [not null, note: 'Tenant 42, paired with document_id in the FK.']
   document_id bigint [not null, note: 'Repair policy 301. Re-embedding the same source can create another version.']
-  embedding_model_version varchar(200) [not null, note: 'Provider/model/version key pinned for the full run. A production model and vector dimensions are still open.']
-  published_at timestamptz [note: 'NULL while building. Set atomically when the complete version becomes retrievable under the selected model version.']
+  embedding_model_version varchar(200) [not null, note: 'Provider/model/version key pinned for the full run. A production model and vector dimensions are still open. For example, demo-embed-v1.']
+  published_at timestamptz [note: 'NULL while building. Set atomically when the complete version becomes retrievable under the selected model version. For example, 2026-12-03 12:02.']
   indexes {
     (organization_id, id) [unique]
     (organization_id, document_id, embedding_model_version) [unique]
   }
-  Note: 'Planned. Canonical chunks and embeddings for one document and embedding-model version. All knowledge-base references use the same published representation.'
+  Note: 'Planned. Canonical chunks and embeddings for one document and embedding-model version. All knowledge-base references use the same published representation. A new embedding model can build a separate representation while the previous published version continues serving requests.'
 }
 Ref: document_versions.(organization_id, document_id) > documents.(organization_id, id)
 
@@ -327,12 +357,12 @@ Table document_chunks {
   document_version_id bigint [not null, note: 'Version 901, pairing this chunk with its source and embedding model.']
   ordinal integer [not null, note: 'Position within the extracted version, e.g. 3.']
   body text [not null, note: 'Normalized text, e.g. Standard tune-ups usually take two business days.']
-  source_locator jsonb [not null, note: 'Source coordinates such as PDF page 2.']
-  embedding vector [not null, note: 'pgvector value generated for this passage. Dimensions and indexes are open.']
+  source_locator jsonb [not null, note: 'Source coordinates such as PDF page 2. For example, {"page":2,"paragraph":3}.']
+  embedding vector [not null, note: 'pgvector value generated for this passage. Dimensions and indexes are open. For example, [0.013,-0.082,0.041,…].']
   indexes {
     (organization_id, document_version_id, ordinal) [unique]
   }
-  Note: 'Planned. Canonical searchable passage and embedding. Retrieval must filter by tenant, attached knowledge bases, eligible document and published version.'
+  Note: 'Planned. Canonical searchable passage and embedding. Retrieval must filter by tenant, attached knowledge bases, eligible document and published version. Chunk 1401 can appear in several retrieval results. Its ordinal is unique within version 901 and its locator points back to the original PDF.'
 }
 Ref: document_chunks.(organization_id, document_version_id) > document_versions.(organization_id, id)
 
@@ -341,116 +371,116 @@ Table ingestion_jobs {
   organization_id integer [not null, note: 'Tenant 42, constrained with the parent document.']
   document_id bigint [not null, note: 'Policy 301. The same source remains available across retries.']
   attempt_number integer [not null, note: 'Attempt 2 follows an embedding-provider timeout on attempt 1.']
-  delivery_key varchar(150) [not null, note: 'Stable work key for duplicate-safe Celery delivery.']
-  status ingestion_status [not null, note: 'Queued, running, succeeded, or failed.']
-  stage varchar(80) [note: 'Current stage label, e.g. extraction or embedding. Stage labels are an application contract.']
-  progress_percent integer [note: 'Dashboard progress, e.g. 60 when chunks are being embedded.']
-  error_summary text [note: 'Safe message, e.g. embedding provider timed out.']
-  queued_at timestamptz [not null, note: 'When Maya’s upload was queued for processing.']
-  started_at timestamptz [note: 'When a worker claimed this attempt.']
-  finished_at timestamptz [note: 'When the attempt reached a terminal state.']
+  delivery_key varchar(150) [not null, note: 'Stable work key for duplicate-safe Celery delivery. For example, ingest:301:attempt:2.']
+  status ingestion_status [not null, note: 'Attempt 2 moves from queued to running to succeeded. The previous attempt ended as failed.']
+  stage varchar(80) [note: 'Current stage label, e.g. extraction or embedding. Stage labels are an application contract. For example, publication.']
+  progress_percent integer [note: 'Progress reaches 60 during embedding and 100 after publication. NULL can represent an unknown estimate.']
+  error_summary text [note: 'NULL on successful attempt 2. Attempt 1 might show “Embedding provider timed out” without exposing the provider response.']
+  queued_at timestamptz [not null, note: 'When Maya’s upload was queued for processing. For example, 2026-12-03 12:00:00.']
+  started_at timestamptz [note: 'When a worker claimed this attempt. For example, 2026-12-03 12:00:04.']
+  finished_at timestamptz [note: 'When the attempt reached a terminal state. For example, 2026-12-03 12:02:00.']
   indexes {
     (organization_id, document_id, attempt_number) [unique]
     (organization_id, delivery_key) [unique]
   }
-  Note: 'Planned. PostgreSQL tracks ingestion progress and retry history while Celery executes the work. Publication occurs only after a complete version is ready.'
+  Note: 'Planned. PostgreSQL tracks ingestion progress and retry history while Celery executes the work. Publication occurs only after a complete version is ready. A repeated delivery of attempt 2 reuses its delivery key. A deliberate retry gets a new attempt number so the earlier failure remains inspectable.'
 }
 Ref: ingestion_jobs.(organization_id, document_id) > documents.(organization_id, id)
 
 Table visitor_sessions {
-  id uuid [pk, note: 'Server-side key for a visitor’s current browser tab.']
+  id uuid [pk, note: 'Server-side key for a visitor’s current browser tab. For example, ce141f20-1783-4c52-9245-66102bf3b701.']
   organization_id integer [not null, note: 'Tenant 42, enforced with chatbot_id.']
   chatbot_id bigint [not null, note: 'Repair Desk 601, enforced with organization_id.']
-  credential_digest varchar(64) [not null, unique, note: 'Illustrative opaque-token digest for tab resumption. The final signed/opaque design is open.']
-  expires_at timestamptz [not null, note: 'Resume cutoff. A refresh in the same tab can restore state before expiry.']
+  credential_digest varchar(64) [not null, unique, note: 'Illustrative opaque-token digest for tab resumption. The final signed/opaque design is open. For example, 51b7…f0cd.']
+  expires_at timestamptz [not null, note: 'Resume cutoff. A refresh in the same tab can restore state before expiry. For example, 2026-12-08 10:00.']
   indexes {
     (organization_id, chatbot_id, id) [unique]
   }
-  Note: 'Planned, persistence details open. Widget bootstrap binds a browser tab to the studio’s bot. Closing the tab ends intentional resumption.'
+  Note: 'Planned, persistence details open. Widget bootstrap binds a browser tab to the studio’s bot. Closing the tab ends intentional resumption. The session key identifies a tab context. The browser must also prove it holds the matching credential to resume.'
 }
 Ref: visitor_sessions.(organization_id, chatbot_id) > chatbots.(organization_id, id)
 
 Table conversations {
-  id uuid [pk, note: 'ChatHat conversation reference for the visitor asking about a tune-up.']
+  id uuid [pk, note: 'ChatHat conversation reference for the visitor asking about a tune-up. For example, ce141f20-1783-4c52-9245-66102bf3b702.']
   organization_id integer [not null, note: 'Tenant 42, verified through the bot and visitor-session relationships.']
   chatbot_id bigint [not null, note: 'Repair Desk 601. Part of the tenant and session binding.']
-  visitor_session_id uuid [not null, note: 'Visitor tab key. Its organization and bot must match the conversation.']
-  checkpoint_thread_id text [not null, unique, note: 'Server-bound logical link to the LangGraph thread. Full original history and answer state live there.']
-  created_at timestamptz [not null, note: 'When the visitor starts this conversation.']
-  retention_until timestamptz [not null, note: 'Policy-derived cleanup deadline. The default retention is 90 days.']
+  visitor_session_id uuid [not null, note: 'Visitor tab key. Its organization and bot must match the conversation. For example, ce141f20-1783-4c52-9245-66102bf3b701.']
+  checkpoint_thread_id text [not null, unique, note: 'Server-bound logical link to the LangGraph thread. Full original history and answer state live there. For example, thread_repair_44.']
+  created_at timestamptz [not null, note: 'When the visitor starts this conversation. For example, 2026-12-07 10:00.']
+  retention_until timestamptz [not null, note: 'Policy-derived cleanup deadline. The default retention is 90 days. For example, 2027-03-07 10:00.']
   indexes {
     (organization_id, id) [unique]
     (organization_id, chatbot_id, id) [unique]
   }
-  Note: 'Planned. Authorizes access to a LangGraph thread and coordinates retention. The P07 spike validates the actual checkpointer before its storage contract is finalized.'
+  Note: 'Planned. Authorizes access to a LangGraph thread and coordinates retention. The P07 spike validates the actual checkpointer before its storage contract is finalized. A tab may lose access before retention expires. The conversation ID and checkpoint thread key serve different lookup paths.'
 }
 Ref: conversations.(organization_id, chatbot_id) > chatbots.(organization_id, id)
 Ref: conversations.(organization_id, chatbot_id, visitor_session_id) > visitor_sessions.(organization_id, chatbot_id, id)
 
 Table response_operations {
-  id uuid [pk, note: 'Stable turn operation ID used by generation, SSE reconnect, tracing and credit reconciliation.']
+  id uuid [pk, note: 'Stable turn operation ID used by generation, SSE reconnect, tracing and credit reconciliation. For example, ce141f20-1783-4c52-9245-66102bf3b703.']
   organization_id integer [not null, note: 'Tenant 42, paired with conversation_id for authorization.']
-  conversation_id uuid [not null, note: 'Visitor’s tune-up conversation. Only one generation can be active per conversation.']
-  idempotency_key varchar(120) [not null, note: 'Key for the submitted message. Retrying the same request resolves to the original operation.']
-  state turn_status [not null, note: 'Pending, running, completed, or failed. Recovery reconciles this operational state with checkpoint state.']
-  created_at timestamptz [not null, note: 'When the API accepted the submitted question.']
-  finished_at timestamptz [note: 'When successful completion or terminal failure was recorded.']
+  conversation_id uuid [not null, note: 'Visitor’s tune-up conversation. Only one generation can be active per conversation. For example, ce141f20-1783-4c52-9245-66102bf3b702.']
+  idempotency_key varchar(120) [not null, note: 'Key for the submitted message. Retrying the same request resolves to the original operation. For example, turn-44.']
+  state turn_status [not null, note: 'Turn 44 moves from pending to running to completed. A terminal error would leave it failed. Recovery reconciles this operational state with checkpoint state.']
+  created_at timestamptz [not null, note: 'When the API accepted the submitted question. For example, 2026-12-07 10:00:01.']
+  finished_at timestamptz [note: 'When successful completion or terminal failure was recorded. For example, 2026-12-07 10:00:04.']
   indexes {
     (organization_id, conversation_id, id) [unique]
     (organization_id, conversation_id, idempotency_key) [unique]
   }
-  Note: 'Planned. Coordinates serialized turns and reconnect. Enforce one active operation using a transaction or a partial unique index in the implementation. Completed answer text remains authoritative in the checkpoint.'
+  Note: 'Planned. Coordinates serialized turns and reconnect. Enforce one active operation using a transaction or a partial unique index in the implementation. Completed answer text remains authoritative in the checkpoint. If the connection drops, a client can follow the existing operation. Reusing the same submission key in this conversation must avoid a second generation.'
 }
 Ref: response_operations.(organization_id, conversation_id) > conversations.(organization_id, id)
 
 Table conversation_messages {
   organization_id integer [not null, note: 'Tenant 42, verified with the parent conversation.']
-  conversation_id uuid [not null, note: 'Parent thread binding for the tune-up transcript.']
-  checkpoint_message_id text [not null, note: 'Original checkpoint message identifier used for idempotent projection rebuilds.']
+  conversation_id uuid [not null, note: 'Parent thread binding for the tune-up transcript. For example, ce141f20-1783-4c52-9245-66102bf3b702.']
+  checkpoint_message_id text [not null, note: 'Original checkpoint message identifier used for idempotent projection rebuilds. For example, msg_44_q.']
   ordinal bigint [not null, note: 'Verbatim order, e.g. 1 for the question and 2 for the response.']
-  role transcript_role [not null, note: 'User for the visitor question or assistant for the Repair Desk response.']
+  role transcript_role [not null, note: 'User for the visitor question or assistant for the Repair Desk response. For example, user.']
   body text [not null, note: 'Verbatim projected message, e.g. How long does a tune-up take?']
   indexes {
     (organization_id, conversation_id, checkpoint_message_id) [pk]
     (organization_id, conversation_id, ordinal) [unique]
   }
-  Note: 'Planned optional read projection for dashboard pagination. Rebuild from authoritative checkpoints, and remove it when the source history is deleted or expires.'
+  Note: 'Planned optional read projection for dashboard pagination. Rebuild from authoritative checkpoints, and remove it when the source history is deleted or expires. The next row would carry msg_44_a at ordinal 2. Stable message IDs let a rebuild replace the same projected messages without duplication.'
 }
 Ref: conversation_messages.(organization_id, conversation_id) > conversations.(organization_id, id)
 
 Table answer_traces {
-  id uuid [pk, note: 'Inspection record for the turn that answered the tune-up question.']
+  id uuid [pk, note: 'Inspection record for the turn that answered the tune-up question. For example, ce141f20-1783-4c52-9245-66102bf3b704.']
   organization_id integer [not null, note: 'Tenant 42, enforced through the conversation, operation and configuration relationships.']
   chatbot_id bigint [not null, note: 'Repair Desk 601, checked with the tenant and version/conversation keys.']
-  conversation_id uuid [not null, note: 'Visitor thread binding, part of the scoped conversation and operation FKs.']
-  operation_id uuid [not null, note: 'Durable execution correlation for generation, retry and trace lookup.']
+  conversation_id uuid [not null, note: 'Visitor thread binding, part of the scoped conversation and operation FKs. For example, ce141f20-1783-4c52-9245-66102bf3b702.']
+  operation_id uuid [not null, note: 'Durable execution correlation for generation, retry and trace lookup. For example, ce141f20-1783-4c52-9245-66102bf3b703.']
   config_version_id bigint [not null, note: 'Version 702 used by this answer, even after the studio publishes version 3.']
-  visitor_message_id text [not null, note: 'Logical checkpoint message ID for the visitor’s original question.']
-  assistant_message_id text [note: 'Logical checkpoint message ID for the assistant’s response, if generation completed.']
-  retrieval_metadata jsonb [not null, note: 'Safe retrieval diagnostics, e.g. rewritten query and evidence-sufficiency decision. Trace redaction policy is open.']
-  generation_metadata jsonb [not null, note: 'Provider/model version, latency, usage and sanitized retry or error details.']
-  created_at timestamptz [not null, note: 'When the answer trace was recorded.']
-  retention_until timestamptz [not null, note: 'Expiry coordinated with the corresponding checkpoint conversation.']
+  visitor_message_id text [not null, note: 'Logical checkpoint message ID for the visitor’s original question. For example, msg_44_q.']
+  assistant_message_id text [note: 'Logical checkpoint message ID for the assistant’s response, if generation completed. For example, msg_44_a.']
+  retrieval_metadata jsonb [not null, note: 'Safe retrieval diagnostics, e.g. rewritten query and evidence-sufficiency decision. Trace redaction policy is open. For example, {"candidate_count":4,"used_count":1}.']
+  generation_metadata jsonb [not null, note: 'Provider/model version, latency, usage and sanitized retry or error details. For example, {"model":"demo-chat-v1","latency_ms":2400,"input_tokens":620,"output_tokens":48}.']
+  created_at timestamptz [not null, note: 'When the answer trace was recorded. For example, 2026-12-07 10:00:04.']
+  retention_until timestamptz [not null, note: 'Expiry coordinated with the corresponding checkpoint conversation. For example, 2027-03-07 10:00.']
   indexes {
     (organization_id, id) [unique]
     (organization_id, conversation_id, operation_id) [unique]
   }
-  Note: 'Planned. Lets Maya inspect how Repair Desk selected evidence and generated the answer. Original messages and response state remain in LangGraph.'
+  Note: 'Planned. Lets Maya inspect how Repair Desk selected evidence and generated the answer. Original messages and response state remain in LangGraph. One trace ties the operation to the configuration that answered it. Follow retrieval_trace_chunks for individual passages and the checkpoint for the actual exchange.'
 }
 Ref: answer_traces.(organization_id, chatbot_id, conversation_id) > conversations.(organization_id, chatbot_id, id)
 Ref: answer_traces.(organization_id, conversation_id, operation_id) > response_operations.(organization_id, conversation_id, id)
 Ref: answer_traces.(organization_id, chatbot_id, config_version_id) > chatbot_config_versions.(organization_id, chatbot_id, id)
 
 Table retrieval_trace_chunks {
-  id bigint [pk, increment, note: 'Inspection row, e.g. the first fused candidate for the tune-up question.']
+  id bigint [pk, increment, note: 'Inspection row, e.g. the first fused candidate for the tune-up question. For example, 8901.']
   organization_id integer [not null, note: 'Tenant 42, enforced with answer_trace_id.']
-  answer_trace_id uuid [not null, note: 'Parent answer trace within tenant 42.']
+  answer_trace_id uuid [not null, note: 'Parent answer trace within tenant 42. For example, ce141f20-1783-4c52-9245-66102bf3b704.']
   source_chunk_id bigint [note: 'Historical chunk ID, e.g. 1401. Kept as a snapshot identifier so source deletion can proceed.']
   fused_rank integer [note: 'Rank after combining retrieval branches, e.g. 1 for the turnaround paragraph.']
-  used_in_context boolean [not null, note: 'True if the paragraph was actually supplied to the model.']
-  score_details jsonb [not null, note: 'Branch scores and ranks for debugging why evidence was selected.']
-  source_snapshot jsonb [not null, note: 'Immutable evidence excerpt and locator, e.g. repair-policy.pdf page 2 and the two-day turnaround text.']
-  Note: 'Planned. Evidence survives source deletion until trace expiry or required privacy deletion. Candidate rows can be distinguished from evidence sent to the model.'
+  used_in_context boolean [not null, note: 'True for the turnaround paragraph sent to the model. False identifies a candidate omitted from the final context.']
+  score_details jsonb [not null, note: 'Branch scores and ranks for debugging why evidence was selected. For example, {"vector_rank":2,"keyword_rank":1}.']
+  source_snapshot jsonb [not null, note: 'Immutable evidence excerpt and locator, e.g. repair-policy.pdf page 2 and the two-day turnaround text. For example, {"file":"repair-policy.pdf","page":2,"excerpt":"Standard tune-ups usually take two business days."}.']
+  Note: 'Planned. Evidence survives source deletion until trace expiry or required privacy deletion. Candidate rows can be distinguished from evidence sent to the model. The trace key is enforced. The historical source ID is intentionally independent of the current chunk table so removing a file does not break trace lookup.'
 }
 Ref: retrieval_trace_chunks.(organization_id, answer_trace_id) > answer_traces.(organization_id, id)
 
@@ -458,104 +488,104 @@ Table plans {
   id bigint [pk, increment, note: 'Plan version identifier, e.g. 4 for Studio Dev v1.']
   code varchar(100) [not null, unique, note: 'Stable catalog version key, e.g. studio-dev-v1.']
   name varchar(120) [not null, note: 'Dashboard label, e.g. Studio Dev.']
-  limits jsonb [not null, note: 'Chatbot, document, per-file size and storage limit settings. Actual values are open.']
-  monthly_ai_credits bigint [not null, note: 'Catalog allowance used to open a monthly credit period. Actual allowances are open.']
-  Note: 'Planned. Provider-independent entitlements for manual development grants and future paid subscriptions.'
+  limits jsonb [not null, note: 'Chatbot, document, per-file size and storage limit settings. Actual values are open. For example, {"chatbots":2,"documents":50,"max_file_bytes":5242880,"storage_bytes":104857600}.']
+  monthly_ai_credits bigint [not null, note: 'Catalog allowance used to open a monthly credit period. Actual allowances are open. For example, 10000.']
+  Note: 'Planned. Provider-independent entitlements for manual development grants and future paid subscriptions. Use the example limits to test a grant. No commercial price or allowance is implied.'
 }
 
 Table subscriptions {
-  id bigint [pk, increment, note: 'Internal subscription ID for the studio’s future paid plan.']
+  id bigint [pk, increment, note: 'Internal subscription ID for the studio’s future paid plan. For example, 8301.']
   organization_id integer [not null, ref: > organizations.id, note: 'Tenant 42 receives the provider-backed subscription.']
-  provider varchar(80) [not null, note: 'Adapter key for the provider chosen before launch. Provider selection is open.']
-  provider_subscription_id varchar(200) [not null, note: 'Provider-side subscription reference used to correlate verified events.']
-  provider_status varchar(80) [not null, note: 'Provider status code. Allowed values depend on the provider selected.']
-  effective_at timestamptz [not null, note: 'Provider-effective time of the latest applied transition, used to reconcile delayed events.']
+  provider varchar(80) [not null, note: 'Adapter key for the provider chosen before launch. Provider selection is open. For example, demo_pay.']
+  provider_subscription_id varchar(200) [not null, note: 'Provider-side subscription reference used to correlate verified events. For example, sub_studio_42.']
+  provider_status varchar(80) [not null, note: 'Provider status code. Allowed values depend on the provider selected. For example, active.']
+  effective_at timestamptz [not null, note: 'Provider-effective time of the latest applied transition, used to reconcile delayed events. For example, 2027-01-01 00:00.']
   indexes {
     (organization_id, id) [unique]
     (provider, provider_subscription_id) [unique]
   }
-  Note: 'Planned. Verified payment events update this provider-facing state. Manual development provisioning can operate without a subscription.'
+  Note: 'Planned. Verified payment events update this provider-facing state. Manual development provisioning can operate without a subscription. This January example follows the December manual grant. A provider reference is unique together with its adapter key.'
 }
 
 Table plan_grants {
   id bigint [pk, increment, note: 'Entitlement grant identifier, e.g. 9010 for the studio development grant.']
   organization_id integer [not null, ref: > organizations.id, note: 'Tenant 42 receives the plan.']
-  plan_id bigint [not null, ref: > plans.id, note: 'Catalog version supplying the grant’s limits and allowance.']
-  source grant_source [not null, note: 'Manual for an operator-approved development grant, or subscription for a verified paid entitlement.']
+  plan_id bigint [not null, ref: > plans.id, note: 'Catalog version supplying the grant’s limits and allowance. For example, 4.']
+  source grant_source [not null, note: 'Manual for an operator-approved development grant, or subscription for a verified paid entitlement. For example, manual.']
   subscription_id bigint [note: 'Optional linked subscription, paired with the organization in the FK. NULL for the manual grant.']
-  starts_at timestamptz [not null, note: 'Effective time at which the studio begins using the plan.']
-  ends_at timestamptz [note: 'End of entitlement interval, e.g. when an approved replacement takes effect.']
+  starts_at timestamptz [not null, note: 'Effective time at which the studio begins using the plan. For example, 2026-12-01 00:00.']
+  ends_at timestamptz [note: 'End of entitlement interval, e.g. when an approved replacement takes effect. For example, 2027-01-01 00:00.']
   indexes {
     (organization_id, id) [unique]
   }
-  Note: 'Planned. Applies provider-independent entitlements to an organization. Effective grant transitions and downgrade limits are enforced by the provisioning workflow.'
+  Note: 'Planned. Applies provider-independent entitlements to an organization. Effective grant transitions and downgrade limits are enforced by the provisioning workflow. The December manual grant uses plan 4. A later provider-backed grant could reference subscription 8301 in the same workspace.'
 }
 Ref: plan_grants.(organization_id, subscription_id) > subscriptions.(organization_id, id)
 
 Table credit_periods {
   id bigint [pk, increment, note: 'Monthly credit bucket, e.g. 7001 for the studio’s December allowance.']
   organization_id integer [not null, note: 'Tenant 42, enforced through the plan grant relationship.']
-  plan_grant_id bigint [not null, note: 'Grant supplying the initial monthly allocation. Part of the tenant-scoped FK.']
-  starts_at timestamptz [not null, note: 'Start of this credit accounting window.']
-  ends_at timestamptz [not null, note: 'Cutoff for new reservations in this period, subject to rollover and settlement policy.']
+  plan_grant_id bigint [not null, note: 'Grant supplying the initial monthly allocation. Part of the tenant-scoped FK. For example, 9010.']
+  starts_at timestamptz [not null, note: 'Start of this credit accounting window. For example, 2026-12-01 00:00.']
+  ends_at timestamptz [not null, note: 'Cutoff for new reservations in this period, subject to rollover and settlement policy. For example, 2027-01-01 00:00.']
   indexes {
     (organization_id, id) [unique]
     (organization_id, starts_at) [unique]
   }
-  Note: 'Planned. Scope for atomic availability checks and reconciliation. The allocation and consumption history is in the ledger.'
+  Note: 'Planned. Scope for atomic availability checks and reconciliation. The allocation and consumption history is in the ledger. Period 7001 groups the December allocation and the hold for turn 44. A January period uses a separate key.'
 }
 Ref: credit_periods.(organization_id, plan_grant_id) > plan_grants.(organization_id, id)
 
 Table credit_reservations {
-  id uuid [pk, note: 'Reservation created before the provider call for the tune-up answer.']
+  id uuid [pk, note: 'Reservation created before the provider call for the tune-up answer. For example, ce141f20-1783-4c52-9245-66102bf3b705.']
   organization_id integer [not null, note: 'Tenant 42, scoped to the credit period.']
   credit_period_id bigint [not null, note: 'Bucket 7001 against which credits are held.']
-  operation_key varchar(150) [not null, note: 'Stable application operation key. Can identify a chat turn or another chargeable job.']
-  reserved_credits bigint [not null, note: 'Estimated hold before execution. Product conversion rates remain open.']
-  status reservation_status [not null, note: 'Reserved, settled, or released. A repeated settlement must be idempotent.']
-  created_at timestamptz [not null, note: 'When the hold was atomically recorded before generation.']
-  finalized_at timestamptz [note: 'When measured usage was settled or the hold was released.']
+  operation_key varchar(150) [not null, note: 'Stable application operation key. Can identify a chat turn or another chargeable job. For example, turn-44.']
+  reserved_credits bigint [not null, note: 'Estimated hold before execution. Product conversion rates remain open. For example, 12.']
+  status reservation_status [not null, note: 'The hold moves from reserved to settled for this answer. A cancelled operation with no usage could be released. A repeated settlement must be idempotent.']
+  created_at timestamptz [not null, note: 'When the hold was atomically recorded before generation. For example, 2026-12-07 10:00:01.']
+  finalized_at timestamptz [note: 'When measured usage was settled or the hold was released. For example, 2026-12-07 10:00:04.']
   indexes {
     (organization_id, credit_period_id, id) [unique]
     (organization_id, operation_key) [unique]
   }
-  Note: 'Planned. Concurrent holds cannot exceed available credits. A browser disconnect leaves server-side generation and settlement running.'
+  Note: 'Planned. Concurrent holds cannot exceed available credits. A browser disconnect leaves server-side generation and settlement running. For this fictional turn the system holds 12 credits, consumes 8 and frees 4. The original hold stays visible for reconciliation.'
 }
 Ref: credit_reservations.(organization_id, credit_period_id) > credit_periods.(organization_id, id)
 
 Table usage_events {
-  id bigint [pk, increment, note: 'Ledger record for an allocation, hold, settlement, release or adjustment.']
+  id bigint [pk, increment, note: 'Ledger record for an allocation, hold, settlement, release or adjustment. For example, 9103.']
   organization_id integer [not null, note: 'Tenant 42, included in both financial foreign keys.']
   credit_period_id bigint [not null, note: 'Credit bucket 7001. Every event is tied to a tenant and period.']
-  reservation_id uuid [note: 'Reservation for the answer hold or settlement. Initial allocations can leave it NULL.']
-  kind credit_event_kind [not null, note: 'Allocation, reservation, consumption, release, or adjustment.']
-  credits bigint [not null, note: 'Credit quantity for this entry. Entry-kind arithmetic and usage conversion are implementation contracts.']
+  reservation_id uuid [note: 'Reservation for the answer hold or settlement. Initial allocations can leave it NULL. For example, ce141f20-1783-4c52-9245-66102bf3b705.']
+  kind credit_event_kind [not null, note: 'Event 9103 uses consumption. Other ledger entries can record allocation, reservation, release or adjustment.']
+  credits bigint [not null, note: 'Credit quantity for this entry. Entry-kind arithmetic and usage conversion are implementation contracts. For example, 8.']
   idempotency_key varchar(150) [not null, note: 'Stable event key, e.g. settle:turn-44, prevents repeat charges.']
-  measurement jsonb [note: 'Measured model/version and input/output token counts used to calculate consumption.']
-  created_at timestamptz [not null, note: 'When the metering entry was committed.']
+  measurement jsonb [note: 'Measured model/version and input/output token counts used to calculate consumption. For example, {"model":"demo-chat-v1","input_tokens":620,"output_tokens":48}.']
+  created_at timestamptz [not null, note: 'When the metering entry was committed. For example, 2026-12-07 10:00:04.']
   indexes {
     (organization_id, idempotency_key) [unique]
   }
-  Note: 'Planned. Authoritative append-only accounting history. Reconcile the studio’s allowance, outstanding holds and actual consumption independently from chat history.'
+  Note: 'Planned. Authoritative append-only accounting history. Reconcile the studio’s allowance, outstanding holds and actual consumption independently from chat history. Event 9103 records consumption. A separate release accounts for the unused 4 credits. Replaying the same settlement key must not debit another 8.'
 }
 Ref: usage_events.(organization_id, credit_period_id) > credit_periods.(organization_id, id)
 Ref: usage_events.(organization_id, credit_period_id, reservation_id) > credit_reservations.(organization_id, credit_period_id, id)
 
 Table billing_webhook_events {
-  id bigint [pk, increment, note: 'Receipt record for a verified provider event.']
-  provider varchar(80) [not null, note: 'Adapter key identifying the provider that signed the event.']
-  provider_event_id varchar(200) [not null, note: 'Provider event identifier. Duplicate delivery resolves to the same receipt.']
-  provider_transaction_ref varchar(200) [note: 'Provider transaction identifier when supplied, e.g. a renewal transaction.']
+  id bigint [pk, increment, note: 'Receipt record for a verified provider event. For example, 9601.']
+  provider varchar(80) [not null, note: 'Adapter key identifying the provider that signed the event. For example, demo_pay.']
+  provider_event_id varchar(200) [not null, note: 'Provider event identifier. Duplicate delivery resolves to the same receipt. For example, evt_20270101_42.']
+  provider_transaction_ref varchar(200) [note: 'Provider transaction identifier when supplied, e.g. a renewal transaction. For example, txn_42_jan.']
   organization_id integer [ref: > organizations.id, note: 'Tenant 42 once the verified receipt is matched to the studio’s account.']
-  subscription_id bigint [note: 'Matched subscription when available, scoped by organization_id in the FK.']
+  subscription_id bigint [note: 'Matched subscription when available, scoped by organization_id in the FK. For example, 8301.']
   event_type varchar(120) [not null, note: 'Provider-specific event kind, e.g. renewal. Allowed values depend on the adapter.']
-  occurred_at timestamptz [not null, note: 'When the provider says the event happened, useful for out-of-order processing.']
-  received_at timestamptz [not null, note: 'When ChatHat received the verified event.']
-  processed_at timestamptz [note: 'When reconciliation finished. NULL while awaiting processing.']
-  reconciliation_status varchar(80) [not null, note: 'Illustrative application state such as pending, applied or ignored. Final transition contract is open.']
+  occurred_at timestamptz [not null, note: 'When the provider says the event happened, useful for out-of-order processing. For example, 2027-01-01 00:00:00.']
+  received_at timestamptz [not null, note: 'When ChatHat received the verified event. For example, 2027-01-01 00:00:06.']
+  processed_at timestamptz [note: 'When reconciliation finished. NULL while awaiting processing. For example, 2027-01-01 00:00:08.']
+  reconciliation_status varchar(80) [not null, note: 'The renewal moved from pending to applied. An obsolete delivery could be ignored. Final transition contract is open.']
   indexes {
     (provider, provider_event_id) [unique]
   }
-  Note: 'Planned. Deduplicates signed provider events and supports reconciliation of delayed or replayed deliveries. Paid launch requires a verified provider integration.'
+  Note: 'Planned. Deduplicates signed provider events and supports reconciliation of delayed or replayed deliveries. Paid launch requires a verified provider integration. A retry with the same provider and event ID finds receipt 9601. The three timestamps distinguish provider activity, transport delay and processing time.'
 }
 Ref: billing_webhook_events.(organization_id, subscription_id) > subscriptions.(organization_id, id)

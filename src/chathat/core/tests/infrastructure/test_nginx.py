@@ -67,6 +67,7 @@ def test_dashboard_assets_are_served_by_nginx() -> None:
         assert css.rfind(b"--fx-noise:none") > css.rfind(b"--fx-noise:url(")
 
     for path in (
+        "/static/app/language.js",
         "/static/vendor/htmx.js",
         "/static/vendor/alpine.js",
         "/static/vendor/json-enc.js",

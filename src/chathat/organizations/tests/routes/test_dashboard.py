@@ -265,7 +265,8 @@ def test_page_scripts(dashboard: Dashboard) -> None:
     landing = browser.get("/")
     assert landing.status_code == 200
     assert re.findall(r"<script[^>]*>", landing.text) == [
-        '<script src="/static/app/theme.js">'
+        '<script src="/static/app/theme.js">',
+        '<script src="/static/app/language.js" defer>',
     ]
     assert "unsafe-eval" not in landing.headers["content-security-policy"]
     assert 'href="/static/css/dashboard.css"' in landing.text
@@ -334,6 +335,8 @@ def test_htmx_redirects_only_after_success(dashboard: Dashboard) -> None:
     )
     assert failed.status_code == 401
     assert "HX-Redirect" not in failed.headers
+    assert failed.headers["HX-Reswap"] == "none"
+    assert failed.json() == {"detail": "Invalid email or password"}
     login_response = browser.post("/auth/login", json=credentials, headers=headers)
     assert login_response.status_code == 200
     assert login_response.headers["HX-Redirect"] == DASHBOARD
@@ -440,6 +443,16 @@ def test_html_dashboard_and_fragment_are_permission_and_tenant_scoped(
     assert 'hx-post="/dashboard/invitations"' not in page.text
     assert 'hx-get="/dashboard/members"' not in page.text
     assert recipient.get(MEMBERS).status_code == 403
+    denied = recipient.get("/dashboard/roles", headers={"Accept": "text/html"})
+    assert denied.status_code == 403
+    assert denied.template.name == "error.html"
+    assert "Access denied" in denied.text and 'href="/dashboard/view"' in denied.text
+    assert "member@example.com" not in denied.text
+    assert "owner@example.com" not in denied.text
+    fragment = recipient.get(MEMBERS, headers={"HX-Request": "true"})
+    assert fragment.status_code == 403
+    assert fragment.headers["HX-Reswap"] == "none"
+    assert fragment.json() == {"detail": "Permission required"}
 
     role = owner.client.post(
         "/organizations/roles",
@@ -541,3 +554,52 @@ def test_theme_and_workspace_layout(dashboard: Dashboard) -> None:
     assert fragment.status_code == 200
     assert "data-theme-toggle" not in fragment.text
     assert "<script" not in fragment.text
+
+
+def test_shared_language_across_pages_and_fragments(dashboard: Dashboard) -> None:
+    browser = dashboard.owner.client
+    browser.cookies.set("chathat_language", "ar")
+    for path, text in {
+        "/": "حوّل موقعك",
+        "/register": "أنشئ حسابك",
+        "/sign-in": "مرحبًا بعودتك",
+        ACCEPT: "انضم إلى فريقك",
+        DASHBOARD: "لوحة تحكم الفريق",
+        "/dashboard/account": "إعدادات الحساب",
+        "/dashboard/organization": "ملف المؤسسة",
+        "/dashboard/roles": "قارئ دليل الأعضاء",
+        "/staff/login": "دخول الموظفين",
+    }.items():
+        page = browser.get(path, headers={"Accept-Language": "en-US"})
+        assert page.status_code == 200
+        assert 'lang="ar"' in page.text and 'dir="rtl"' in page.text
+        assert page.text.count("data-language-toggle") == 1
+        assert text in page.text, path
+        assert "English" in page.text
+        assert page.headers["cache-control"] == "no-store"
+
+    members = browser.get(MEMBERS, headers={"HX-Request": "true"})
+    assert "أعضاء المؤسسة" in members.text and "مالك" in members.text
+    invalid = browser.post(
+        INVITATIONS,
+        headers={"HX-Request": "true", "X-CSRF-Token": dashboard.owner.csrf_token},
+        data={"email": "private-value"},
+    )
+    assert invalid.status_code == 422
+    assert invalid.headers["hx-reswap"] == "none"
+    assert invalid.json() == {"detail": "تحقق من البيانات المدخلة."}
+    assert "owner@example.com" in members.text
+    invite = browser.post(
+        INVITATIONS,
+        headers={"HX-Request": "true", "X-CSRF-Token": dashboard.owner.csrf_token},
+        data={"email": "invitee@example.com"},
+    )
+    assert invite.status_code == 201
+    assert "الدعوة جاهزة" in invite.text and "نسخ الرابط" in invite.text
+    for fragment in (members, invite):
+        assert "<html" not in fragment.text and "<script" not in fragment.text
+        assert "data-language-toggle" not in fragment.text
+    assert "Welcome back" in dashboard.browser().get("/sign-in").text
+    browser.cookies.set("chathat_language", "en")
+    assert "Team dashboard" in browser.get(DASHBOARD).text
+    assert "Organization members" in browser.get(MEMBERS).text

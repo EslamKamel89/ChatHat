@@ -286,7 +286,9 @@ def htmx_redirect(redirect: RedirectResponse) -> Response:
 def browser_error(
     request: Request, exc: HTTPException, *, linking: bool = False
 ) -> RedirectResponse:
-    if "text/html" not in request.headers.get("accept", ""):
+    is_htmx = request.headers.get("HX-Request") == "true"
+    accepts_html = "text/html" in request.headers.get("accept", "")
+    if is_htmx or not accepts_html:
         raise exc
     reason = {
         401: "session",

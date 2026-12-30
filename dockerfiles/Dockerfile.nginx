@@ -3,7 +3,9 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./frontend/
 RUN npm --prefix frontend ci
 COPY frontend/dashboard.css ./frontend/
+COPY src/chathat/core/templates ./src/chathat/core/templates
 COPY src/chathat/organizations/templates ./src/chathat/organizations/templates
+COPY src/chathat/staff/templates ./src/chathat/staff/templates
 RUN mkdir -p /assets/css /assets/vendor \
     && frontend/node_modules/.bin/tailwindcss -i frontend/dashboard.css -o /assets/css/dashboard.css --minify \
     && cp frontend/node_modules/htmx.org/dist/htmx.min.js /assets/vendor/htmx.js \

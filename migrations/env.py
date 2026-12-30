@@ -15,6 +15,7 @@ from chathat.organizations.models.audit_event import AuditEvent  # noqa: F401
 from chathat.organizations.models.invitation import Invitation  # noqa: F401
 from chathat.organizations.models.organization import Organization  # noqa: F401
 from chathat.organizations.models.role import Role  # noqa: F401
+from chathat.staff.models import access  # noqa: F401
 
 config = context.config
 

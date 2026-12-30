@@ -1,5 +1,7 @@
 @import "tailwindcss" source(none);
+@source "../src/chathat/core/templates";
 @source "../src/chathat/organizations/templates";
+@source "../src/chathat/staff/templates";
 @plugin "daisyui";
 
 /* Avoid loading daisyUI's embedded SVG texture under the same-origin image policy. */
@@ -81,4 +83,10 @@
 }
 .aurora svg {
   --color-primary: #5642c7;
+}
+
+/* Give Arabic letterforms room above and below the baseline. */
+:lang(ar):is(h1, h2, h3, .btn, .badge) {
+  line-height: 1.5;
+  letter-spacing: normal;
 }

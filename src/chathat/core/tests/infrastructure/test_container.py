@@ -24,6 +24,10 @@ def test_development_compose_contract(compose_files: tuple[dict, dict]) -> None:
 
     assert api["build"]["dockerfile"] == "dockerfiles/Dockerfile.api"
     assert api["init"] is True
+    assert api["environment"]["CHATHAT_PUBLIC_ORIGIN"] == (
+        "${CHATHAT_PUBLIC_ORIGIN-http://127.0.0.1:8000}"
+    )
+    assert os.environ["CHATHAT_PUBLIC_ORIGIN"]
 
     command = dev_api["command"]
     assert command[:2] == ["uvicorn", "chathat.main:create_app"]
