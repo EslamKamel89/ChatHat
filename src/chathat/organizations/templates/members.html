@@ -1,6 +1,7 @@
+{% set __ = request.state.translate %}
 <ul
   class="divide-y divide-base-300 border-t border-base-300"
-  aria-label="{{ t.team.list }}"
+  aria-label="{{ __('team.list') }}"
 >
   {% for member in members %}
     <li class="flex items-center gap-3 py-4">
@@ -14,7 +15,7 @@
       >
       <span
         class="badge badge-sm shrink-0 rounded-full {{ 'badge-primary' if member.is_owner else 'badge-ghost' }}"
-        >{{ t.common.owner if member.is_owner else t.common.member }}</span
+        >{{ __('common.owner') if member.is_owner else __('common.member') }}</span
       >
     </li>
   {% endfor %}

@@ -72,10 +72,10 @@
     "summary": "Repository instructions for end-to-end feature completion, formatting, frontend conventions, developer review, safe verification and index maintenance."
   },
   "README.md": {
-    "summary": "Project setup, startup seeding, customer and staff layouts, dashboard navigation, staff access, Google account flows, role management, English and Arabic localization, form and JSON request conventions, browser errors and verification commands."
+    "summary": "Project setup, startup seeding, customer and staff layouts, dashboard navigation, direct platform permissions, Google account flows, role management, English and Arabic localization, form and JSON request conventions, browser errors and verification commands."
   },
   "commands.md": {
-    "summary": "Bash helpers and examples for development Compose services, pre-start migrations, Black and Jinja formatting, pytest, Alembic, staff bootstrap and logout checks, demo accounts, language switching, error recovery and browser checks."
+    "summary": "Fresh database initialization, automatic system data seeding, development Compose helpers, migrations, Black and Jinja formatting, pytest, Alembic, single, bulk and all-permission commands, staff bootstrap and logout checks, demo accounts, language switching, error recovery and browser checks."
   },
   "compose.ci.yaml": {
     "summary": "Clears the development API source bind mount so CI exercises source packaged in the image."
@@ -906,7 +906,7 @@
   },
 
   "src/chathat/main.py": {
-    "summary": "Application factory wiring configuration, lifespan, shared error handlers and routes.",
+    "summary": "Application factory wiring configuration, lifespan, request localization, shared error handlers and routes.",
     "namespace": "chathat.main",
     "functions": [
       {
@@ -1019,7 +1019,7 @@
     ]
   },
   "src/chathat/core/database/seed.py": {
-    "summary": "Coordinates system seeds in the caller\u2019s database transaction.",
+    "summary": "Seeds shared customer roles and the independent platform permission catalog in the startup transaction.",
     "namespace": "chathat.core.database.seed",
     "functions": [
       {
@@ -4315,7 +4315,7 @@
     "summary": "Public home page with session-aware navigation, an example chat and planned chatbot features."
   },
   "src/chathat/core/templates/base.html": {
-    "summary": "Common language, direction and theme controls, authentication layout and inline display of localized HTMX errors."
+    "summary": "Defines the translation helper for full pages, language, direction and theme controls, authentication layout and localized HTMX feedback."
   },
   "src/chathat/core/templates/error.html": {
     "summary": "Localized browser error page with HTTP status, a safe message and a recovery link."
@@ -4751,9 +4751,32 @@
     "namespace": "chathat.staff.commands"
   },
   "src/chathat/staff/commands/bootstrap.py": {
-    "summary": "Creates, authorizes and disables platform operators with transactional session revocation and audit events.",
+    "summary": "Creates and disables operators and atomically grants or revokes selected or all platform permissions with per-code audit events.",
     "namespace": "chathat.staff.commands.bootstrap",
     "functions": [
+      {
+        "name": "_change_permissions",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "operator",
+            "type": "PlatformOperator"
+          },
+          {
+            "name": "action",
+            "type": "str"
+          },
+          {
+            "name": "requested",
+            "type": "set[PermissionCode]"
+          }
+        ],
+        "returns": "bool"
+      },
       {
         "name": "manage",
         "async": true,
@@ -4774,6 +4797,12 @@
             "name": "password",
             "type": "str",
             "default": "''"
+          },
+          {
+            "name": "permissions",
+            "kind": "keyword_only",
+            "type": "Sequence[str]",
+            "default": "()"
           }
         ],
         "returns": "bool"
@@ -4822,8 +4851,74 @@
     "namespace": "chathat.staff.dependencies"
   },
   "src/chathat/staff/dependencies/identity.py": {
-    "summary": "Provides StaffIdentityDependency from the staff cookie and distinguishes missing or expired sessions from denied operator permissions.",
+    "summary": "Validates the staff session, disabled status and staff.access and provides immutable current permissions.",
     "namespace": "chathat.staff.dependencies.identity",
+    "classes": [
+      {
+        "name": "StaffIdentity",
+        "kind": "class",
+        "decorators": [
+          "dataclass(frozen=True, slots=True, kw_only=True)"
+        ],
+        "properties": [
+          {
+            "name": "operator_id",
+            "type": "int"
+          },
+          {
+            "name": "permissions",
+            "type": "frozenset[PermissionCode]"
+          },
+          {
+            "name": "token_digest",
+            "type": "str",
+            "default": "field(repr=False)"
+          },
+          {
+            "name": "csrf",
+            "type": "str",
+            "default": "field(repr=False)"
+          }
+        ],
+        "methods": [
+          {
+            "name": "has_permission",
+            "parameters": [
+              {
+                "name": "self"
+              },
+              {
+                "name": "code",
+                "type": "PermissionCode"
+              }
+            ],
+            "returns": "bool"
+          }
+        ]
+      },
+      {
+        "name": "StaffAccessDenied",
+        "kind": "class",
+        "bases": [
+          "Exception"
+        ],
+        "methods": [
+          {
+            "name": "__init__",
+            "parameters": [
+              {
+                "name": "self"
+              },
+              {
+                "name": "reason",
+                "type": "StaffFailure"
+              }
+            ],
+            "returns": "None"
+          }
+        ]
+      }
+    ],
     "functions": [
       {
         "name": "cookie_name",
@@ -4855,53 +4950,6 @@
         "returns": "StaffIdentity"
       }
     ],
-    "classes": [
-      {
-        "name": "StaffIdentity",
-        "kind": "class",
-        "decorators": [
-          "dataclass(frozen=True, slots=True, kw_only=True)"
-        ],
-        "properties": [
-          {
-            "name": "operator_id",
-            "type": "int"
-          },
-          {
-            "name": "token_digest",
-            "type": "str",
-            "default": "field(repr=False)"
-          },
-          {
-            "name": "csrf",
-            "type": "str",
-            "default": "field(repr=False)"
-          }
-        ]
-      },
-      {
-        "name": "StaffAccessDenied",
-        "kind": "class",
-        "bases": [
-          "Exception"
-        ],
-        "methods": [
-          {
-            "name": "__init__",
-            "parameters": [
-              {
-                "name": "self"
-              },
-              {
-                "name": "reason",
-                "type": "StaffFailure"
-              }
-            ],
-            "returns": "None"
-          }
-        ]
-      }
-    ],
     "aliases": [
       {
         "name": "StaffFailure",
@@ -4918,7 +4966,7 @@
     "namespace": "chathat.staff.models"
   },
   "src/chathat/staff/models/access.py": {
-    "summary": "Defines independent platform identities, digested sessions and staff audit events.",
+    "summary": "Defines operators, platform permission codes, catalog and assignment tables, staff sessions and permission-aware audit events.",
     "namespace": "chathat.staff.models.access",
     "classes": [
       {
@@ -4944,14 +4992,64 @@
             "default": "Field(max_length=255, exclude=True, repr=False)"
           },
           {
-            "name": "can_access_staff",
-            "type": "bool",
-            "default": "False"
-          },
-          {
             "name": "disabled",
             "type": "bool",
             "default": "False"
+          }
+        ]
+      },
+      {
+        "name": "PermissionCode",
+        "kind": "class",
+        "bases": [
+          "StrEnum"
+        ],
+        "members": [
+          {
+            "name": "STAFF_ACCESS",
+            "value": "staff.access"
+          },
+          {
+            "name": "DIRECTORY_VIEW",
+            "value": "directory.view"
+          }
+        ]
+      },
+      {
+        "name": "PlatformPermission",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "id",
+            "type": "int | None",
+            "default": "primary_key_field()"
+          },
+          {
+            "name": "code",
+            "type": "str",
+            "default": "Field(unique=True, max_length=128)"
+          }
+        ]
+      },
+      {
+        "name": "PlatformOperatorPermission",
+        "kind": "class",
+        "bases": [
+          "SQLModel"
+        ],
+        "properties": [
+          {
+            "name": "operator_id",
+            "type": "int",
+            "default": "Field(primary_key=True, foreign_key='platform_operators.id')"
+          },
+          {
+            "name": "permission_id",
+            "type": "int",
+            "default": "Field(primary_key=True, foreign_key='platform_permissions.id')"
           }
         ]
       },
@@ -5002,6 +5100,11 @@
             "default": "Field(max_length=32)"
           },
           {
+            "name": "permission_code",
+            "type": "str | None",
+            "default": "Field(default=None, max_length=128)"
+          },
+          {
             "name": "target_id",
             "type": "int",
             "default": "Field(foreign_key='platform_operators.id')"
@@ -5020,7 +5123,7 @@
     "namespace": "chathat.staff.routes"
   },
   "src/chathat/staff/routes/access.py": {
-    "summary": "Validates the sign-in origin and form fields, issues staff sessions, renders staff home and verifies the logout form token before revocation and audit.",
+    "summary": "Validates sign-in origin, credentials and staff.access, renders permission-aware navigation and revokes sessions on CSRF-protected logout.",
     "namespace": "chathat.staff.routes.access",
     "functions": [
       {
@@ -5147,7 +5250,7 @@
     "summary": "Staff authentication layout with a localized heading, inline errors and a form block on the shared application base."
   },
   "src/chathat/staff/templates/dashboard_layout.html": {
-    "summary": "Staff dashboard header with staff branding, active navigation, language and theme controls and a workspace block."
+    "summary": "Staff dashboard header with permission-gated organization navigation, language and theme controls and a workspace block."
   },
   "src/chathat/staff/templates/home.html": {
     "summary": "Restricted staff home with a platform operator badge and CSRF-protected sign-out form."
@@ -5164,7 +5267,7 @@
     "namespace": "chathat.staff.tests.infrastructure"
   },
   "src/chathat/staff/tests/infrastructure/access.cjs": {
-    "summary": "Playwright journey through Nginx for staff origin and CSRF checks, access, navigation, theme persistence, mobile Arabic layout, staff sign-in redirects and language switching.",
+    "summary": "Playwright journey through Nginx for staff origin and CSRF checks, bulk grants and revocations, directory navigation and pagination, theme persistence, mobile Arabic layout, staff sign-in redirects and language switching.",
     "functions": [
       {
         "name": "compose",
@@ -5191,7 +5294,7 @@
     "namespace": "chathat.staff.tests.routes"
   },
   "src/chathat/staff/tests/routes/test_access.py": {
-    "summary": "Checks staff form validation, redaction, origin, staff and customer isolation, session redirects, error recovery, bootstrap, concurrent logout, revocation, audit history and demo guards.",
+    "summary": "Exercises staff authentication, request validation, customer isolation, concurrent logout, direct grants, permission migration, session revocation, directory paging and demo guards.",
     "namespace": "chathat.staff.tests.routes.test_access",
     "functions": [
       {
@@ -5226,6 +5329,12 @@
             "kind": "keyword_only",
             "type": "str",
             "default": "'tester'"
+          },
+          {
+            "name": "permissions",
+            "kind": "keyword_only",
+            "type": "tuple[str, ...]",
+            "default": "()"
           }
         ],
         "returns": "bool"
@@ -5269,6 +5378,18 @@
           }
         ],
         "returns": "None"
+      },
+      {
+        "name": "test_directory_migration_requires_explicit_grant",
+        "returns": "None"
+      },
+      {
+        "name": "test_organization_directory",
+        "returns": "None"
+      },
+      {
+        "name": "test_staff_access_revocation_invalidates_sessions_after_regrant",
+        "returns": "None"
       }
     ]
   },
@@ -5298,11 +5419,11 @@
     "namespace": "chathat.localization.catalogs"
   },
   "src/chathat/localization/catalogs/ar.py": {
-    "summary": "Arabic UI messages grouped by feature, including permissions, shared roles, page errors and form feedback.",
+    "summary": "Arabic UI messages grouped by feature, including permissions, organization directory, shared roles, page errors and form feedback.",
     "namespace": "chathat.localization.catalogs.ar"
   },
   "src/chathat/localization/catalogs/en.py": {
-    "summary": "English UI messages grouped by feature, including permissions, shared roles, page errors and form feedback.",
+    "summary": "English UI messages grouped by feature, including permissions, organization directory, shared roles, page errors and form feedback.",
     "namespace": "chathat.localization.catalogs.en"
   },
   "src/chathat/localization/services/__init__.py": {
@@ -5310,39 +5431,23 @@
     "namespace": "chathat.localization.services"
   },
   "src/chathat/localization/services/templates.py": {
-    "summary": "Selects a language catalog for Jinja and inline feedback. Configures shared templates with an optional feature directory.",
+    "summary": "HTTP middleware selects one language catalog per request and exposes the language, translation helper and browser validation messages on request state.",
     "namespace": "chathat.localization.services.templates",
     "functions": [
       {
-        "name": "catalog",
+        "name": "localize",
+        "async": true,
         "parameters": [
           {
             "name": "request",
             "type": "Request"
-          }
-        ],
-        "returns": "tuple[str, dict[str, dict[str, str]]]"
-      },
-      {
-        "name": "language_context",
-        "parameters": [
+          },
           {
-            "name": "request",
-            "type": "Request"
+            "name": "call_next",
+            "type": "RequestResponseEndpoint"
           }
         ],
-        "returns": "dict[str, object]"
-      },
-      {
-        "name": "localized_templates",
-        "parameters": [
-          {
-            "name": "directory",
-            "type": "Path | None",
-            "default": "None"
-          }
-        ],
-        "returns": "Jinja2Templates"
+        "returns": "Response"
       }
     ]
   },
@@ -5359,7 +5464,7 @@
     "namespace": "chathat.localization.tests.services"
   },
   "src/chathat/localization/tests/services/test_templates.py": {
-    "summary": "Checks catalog parity, safe dictionary keys and language cookie selection independently of browser language.",
+    "summary": "Checks catalog parity, literal template keys, cookie selection, direction, validation messages, request isolation, dotted permission keys and translation fallbacks.",
     "namespace": "chathat.localization.tests.services.test_templates",
     "functions": [
       {
@@ -5367,8 +5472,29 @@
         "returns": "None"
       },
       {
+        "name": "test_literal_template_keys_exist_in_both_catalogs",
+        "returns": "None"
+      },
+      {
+        "name": "client",
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          }
+        ],
+        "returns": "Iterator[TestClient]",
+        "decorators": [
+          "pytest.fixture"
+        ]
+      },
+      {
         "name": "test_language_uses_only_supported_cookie",
         "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          },
           {
             "name": "cookie",
             "type": "str"
@@ -5382,6 +5508,174 @@
         "decorators": [
           "pytest.mark.parametrize"
         ]
+      },
+      {
+        "name": "test_translation_is_request_scoped_and_preserves_dotted_keys",
+        "parameters": [
+          {
+            "name": "client",
+            "type": "TestClient"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "migrations/versions/0009_platform_permissions.py": {
+    "summary": "Migrates staff access to direct permission assignments, snapshots audit codes and restores the legacy flag on downgrade.",
+    "namespace": "migrations.versions.0009_platform_permissions",
+    "functions": [
+      {
+        "name": "upgrade",
+        "returns": "None"
+      },
+      {
+        "name": "downgrade",
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/staff/routes/directory.py": {
+    "summary": "Enforces directory access, validates page numbers and renders bounded organization ID and name results.",
+    "namespace": "chathat.staff.routes.directory",
+    "functions": [
+      {
+        "name": "organizations",
+        "async": true,
+        "decorators": [
+          "router.get('/organizations')"
+        ],
+        "parameters": [
+          {
+            "name": "request",
+            "type": "Request"
+          },
+          {
+            "name": "identity",
+            "type": "StaffIdentityDependency"
+          },
+          {
+            "name": "session",
+            "type": "SessionDependency"
+          }
+        ],
+        "returns": "Response"
+      }
+    ]
+  },
+  "src/chathat/staff/templates/organizations.html": {
+    "summary": "Localized organization table, page links, empty state and invalid page recovery."
+  },
+  "src/chathat/staff/database/__init__.py": {
+    "summary": "Staff database package.",
+    "namespace": "chathat.staff.database"
+  },
+  "src/chathat/staff/database/seed.py": {
+    "summary": "Inserts missing platform permission codes from PermissionCode in the caller’s transaction.",
+    "namespace": "chathat.staff.database.seed",
+    "functions": [
+      {
+        "name": "seed_platform_permissions",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          }
+        ],
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/staff/database/permissions.py": {
+    "summary": "Loads immutable direct platform permission assignments for an operator.",
+    "namespace": "chathat.staff.database.permissions",
+    "functions": [
+      {
+        "name": "operator_permissions",
+        "async": true,
+        "parameters": [
+          {
+            "name": "session",
+            "type": "AsyncSession"
+          },
+          {
+            "name": "operator_id",
+            "type": "int"
+          }
+        ],
+        "returns": "frozenset[PermissionCode]"
+      }
+    ]
+  },
+  "src/chathat/staff/tests/database/__init__.py": {
+    "summary": "Staff permission database test package.",
+    "namespace": "chathat.staff.tests.database"
+  },
+  "src/chathat/staff/tests/database/test_permissions.py": {
+    "summary": "Checks system seed replay, missing permission codes, assignment constraints, concurrent bulk updates, isolation and rollback on audit failure.",
+    "namespace": "chathat.staff.tests.database.test_permissions",
+    "functions": [
+      {
+        "name": "test_catalog_replay_and_constraints",
+        "returns": "None"
+      },
+      {
+        "name": "test_concurrent_bulk_changes_are_atomic_and_audited",
+        "returns": "None"
+      },
+      {
+        "name": "test_failed_audit_rolls_back_bulk_grant",
+        "returns": "None"
+      },
+      {
+        "name": "test_missing_catalog_entry_rejects_entire_grant",
+        "returns": "None"
+      }
+    ]
+  },
+  "src/chathat/staff/tests/commands/__init__.py": {
+    "summary": "Staff command test package.",
+    "namespace": "chathat.staff.tests.commands"
+  },
+  "src/chathat/staff/tests/commands/test_bootstrap.py": {
+    "summary": "Checks invalid bootstrap arguments, partial grants, --all replay, duplicate codes and per-permission audit history.",
+    "namespace": "chathat.staff.tests.commands.test_bootstrap",
+    "functions": [
+      {
+        "name": "test_invalid_permission_arguments",
+        "decorators": [
+          "pytest.mark.parametrize"
+        ],
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          },
+          {
+            "name": "args",
+            "type": "tuple[str, ...]"
+          },
+          {
+            "name": "capsys",
+            "type": "pytest.CaptureFixture[str]"
+          }
+        ],
+        "returns": "None"
+      },
+      {
+        "name": "test_bulk_permission_replay",
+        "parameters": [
+          {
+            "name": "monkeypatch",
+            "type": "pytest.MonkeyPatch"
+          },
+          {
+            "name": "capsys",
+            "type": "pytest.CaptureFixture[str]"
+          }
+        ],
+        "returns": "None"
       }
     ]
   }

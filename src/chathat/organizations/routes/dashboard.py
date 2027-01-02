@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import EmailStr
+from fastapi.templating import Jinja2Templates
 from sqlmodel import col
 
 from chathat.auth.dependencies.identity import IdentityDependency, has_active_session
@@ -14,7 +15,6 @@ from chathat.auth.services.authentication import csrf_token
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.request import require_json
 from chathat.core.dependencies.state import AppStateDependency
-from chathat.localization.services.templates import localized_templates
 from chathat.organizations.dependencies.rbac import (
     CurrentOrganization,
     CurrentRole,
@@ -33,7 +33,12 @@ from chathat.organizations.services.invitations import (
 from chathat.organizations.services.tenant_queries import assignable_roles, tenant_users
 
 router = APIRouter()
-templates = localized_templates(Path(__file__).resolve().parents[1] / "templates")
+templates = Jinja2Templates(
+    directory=[
+        Path(__file__).resolve().parents[1] / "templates",
+        Path(__file__).resolve().parents[2] / "core" / "templates",
+    ]
+)
 PAGE_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",

@@ -1,9 +1,9 @@
 {% extends "dashboard_layout.html" %}
-{% block title %}{{ t.common.profile }} · ChatHat{% endblock %}
+{% block title %}{{ __('common.profile') }} · ChatHat{% endblock %}
 {% block workspace %}
   <main class="mx-auto max-w-2xl px-5 py-8 sm:py-14">
     <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
-      {{ t.common.profile }}
+      {{ __('common.profile') }}
     </h1>
     <section
       class="mt-8 overflow-hidden rounded-3xl border border-base-300 bg-base-100"
@@ -14,15 +14,15 @@
           <bdi>{{ organization.name }}</bdi>
         </h2>
         <p class="mt-2 text-sm">
-          {{ t.profile.id }}
+          {{ __('profile.id') }}
           <span class="font-mono">{{ organization.id }}</span>
         </p>
       </header>
       <div class="p-6 sm:p-8">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-xl font-semibold">{{ t.profile.access }}</h3>
+          <h3 class="text-xl font-semibold">{{ __('profile.access') }}</h3>
           <span class="badge badge-soft badge-primary"
-            >{{ t.common.owner if is_owner else t.common.member }}</span
+            >{{ __('common.owner') if is_owner else __('common.member') }}</span
           >
         </div>
         <p class="mt-1 wrap-anywhere text-base-content/75">
@@ -31,20 +31,20 @@
         <dl class="mt-5 divide-y divide-base-300 text-sm">
           {% if role %}
             <div class="flex justify-between gap-4 py-3">
-              <dt class="shrink-0">{{ t.profile.role }}</dt>
+              <dt class="shrink-0">{{ __('profile.role') }}</dt>
               <dd class="text-end font-semibold wrap-anywhere">
                 <bdi>{{ role_label(role) }}</bdi>
               </dd>
             </div>
           {% endif %}
           <div class="flex justify-between gap-4 py-3">
-            <dt>{{ t.common.profile }}</dt>
-            <dd class="font-semibold">{{ t.profile.view }}</dd>
+            <dt>{{ __('common.profile') }}</dt>
+            <dd class="font-semibold">{{ __('profile.view') }}</dd>
           </div>
           <div class="flex justify-between gap-4 py-3">
-            <dt>{{ t.profile.directory }}</dt>
+            <dt>{{ __('profile.directory') }}</dt>
             <dd class="font-semibold">
-              {{ t.profile.view if can_read_members else t.profile.denied }}
+              {{ __('profile.view') if can_read_members else __('profile.denied') }}
             </dd>
           </div>
         </dl>
@@ -52,10 +52,12 @@
           <a
             class="btn btn-outline btn-primary mt-4 rounded-xl"
             href="/dashboard/roles"
-            >{{ t.common.manage_roles }}</a
+            >{{ __('common.manage_roles') }}</a
           >
         {% else %}
-          <p class="mt-4 text-sm text-base-content/70">{{ t.profile.ask }}</p>
+          <p class="mt-4 text-sm text-base-content/70">
+            {{ __('profile.ask') }}
+          </p>
         {% endif %}
       </div>
     </section>

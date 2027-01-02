@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}ChatHat · {{ t.landing.title }}{% endblock %}
+{% block title %}ChatHat · {{ __('landing.title') }}{% endblock %}
 {% block page %}
   {% macro action(label, classes) %}
     <a
       href="{{ '/dashboard/view' if signed_in else '/register' }}"
       class="btn rounded-full {{ classes }}"
     >
-      {{ t.landing.go if signed_in else label }}
+      {{ __('landing.go') if signed_in else label }}
       <svg
         class="hidden size-4 sm:block rtl:-scale-x-100"
         aria-hidden="true"
@@ -21,16 +21,16 @@
   {% endmacro %}
   {% macro links() %}
     <a class="hover:text-primary hover:underline" href="#features"
-      >{{ t.landing.features }}</a
+      >{{ __('landing.features') }}</a
     >
     <a class="hover:text-primary hover:underline" href="#how-it-works"
-      >{{ t.common.how }}</a
+      >{{ __('common.how') }}</a
     >
   {% endmacro %}
   <div class="bg-base-100">
     <header class="border-b border-base-300">
       <nav
-        aria-label="{{ t.landing.main }}"
+        aria-label="{{ __('landing.main') }}"
         class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-10"
       >
         <a href="/" class="inline-flex text-primary">{{ brand() }}</a>
@@ -44,10 +44,10 @@
           >
             {% if not signed_in %}
               <a class="btn btn-ghost btn-sm rounded-full" href="/sign-in"
-                >{{ t.common.sign_in }}</a
+                >{{ __('common.sign_in') }}</a
               >
             {% endif %}
-            {{ action(t.landing.start, 'btn-primary btn-sm sm:btn-md') }}
+            {{ action(__('landing.start'), 'btn-primary btn-sm sm:btn-md') }}
           </div>
         </div>
       </nav>
@@ -64,21 +64,21 @@
               class="size-2 rounded-full bg-primary"
               aria-hidden="true"
             ></span>
-            {{ t.landing.available }}
+            {{ __('landing.available') }}
           </p>
           <h1
             class="max-w-xl text-[clamp(2.35rem,12vw,3rem)] leading-[1.04] font-bold tracking-tight text-balance sm:text-6xl xl:text-7xl"
           >
-            {{ t.landing.headline }}
-            <span class="text-primary">{{ t.landing.highlight }}</span>
+            {{ __('landing.headline') }}
+            <span class="text-primary">{{ __('landing.highlight') }}</span>
           </h1>
           <p class="mt-6 max-w-lg text-lg leading-relaxed text-base-content/75">
-            {{ t.landing.intro }}
+            {{ __('landing.intro') }}
           </p>
           <div class="mt-8 flex flex-wrap items-center gap-3">
-            {{ action(t.common.create, 'btn-primary h-12 px-6 text-base') }}
+            {{ action(__('common.create'), 'btn-primary h-12 px-6 text-base') }}
             <a class="btn btn-ghost h-12 rounded-full" href="#how-it-works"
-              >{{ t.common.how }} ↓</a
+              >{{ __('common.how') }} ↓</a
             >
           </div>
         </div>
@@ -128,10 +128,10 @@
           <figcaption
             class="mb-7 flex items-center justify-between gap-2 text-sm font-medium"
           >
-            <span>{{ t.landing.example }}</span>
+            <span>{{ __('landing.example') }}</span>
             <span
               class="rounded-full border border-primary-content/40 px-3 py-1 text-xs"
-              >{{ t.landing.preview }}</span
+              >{{ __('landing.preview') }}</span
             >
           </figcaption>
           <div
@@ -156,9 +156,9 @@
                 />
               </svg>
               <div>
-                <p class="font-bold">{{ t.landing.shop }}</p>
+                <p class="font-bold">{{ __('landing.shop') }}</p>
                 <p class="text-sm text-base-content/70">
-                  {{ t.landing.assistant }}
+                  {{ __('landing.assistant') }}
                 </p>
               </div>
             </div>
@@ -166,16 +166,16 @@
               <p
                 class="max-w-[85%] justify-self-end rounded-2xl rounded-ee-sm bg-primary px-4 py-3 text-primary-content"
               >
-                {{ t.landing.question }}
+                {{ __('landing.question') }}
               </p>
               <div
                 class="max-w-[92%] justify-self-start rounded-2xl rounded-es-sm bg-base-200 p-4"
               >
-                <p>{{ t.landing.answer }}</p>
+                <p>{{ __('landing.answer') }}</p>
                 <p
                   class="mt-3 border-t border-base-300 pt-3 text-xs font-semibold text-primary"
                 >
-                  {{ t.landing.source }}
+                  {{ __('landing.source') }}
                 </p>
               </div>
             </div>
@@ -185,17 +185,17 @@
 
       <section id="features" class="bg-base-200">
         <div class="mx-auto max-w-7xl px-5 py-16 sm:px-10 lg:py-20">
-          <p class="font-semibold text-primary">{{ t.landing.soon }}</p>
+          <p class="font-semibold text-primary">{{ __('landing.soon') }}</p>
           <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            {{ t.landing.building }}
+            {{ __('landing.building') }}
           </h2>
           <div class="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {%
               for title, description, icon in [
-                (t.landing.bots, t.landing.bots_text, 'M4 5h16v12H9l-5 4z M9 10v1m6-1v1'),
-                (t.landing.knowledge, t.landing.knowledge_text, 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'),
-                (t.landing.widget, t.landing.widget_text, 'M3 4h18v16H3z M3 9h18M7 6.5h.1M10 6.5h.1'),
-                (t.landing.insights, t.landing.insights_text, 'M4 4v16h16M9 15v-4m5 4V6m5 9V9')
+                (__('landing.bots'), __('landing.bots_text'), 'M4 5h16v12H9l-5 4z M9 10v1m6-1v1'),
+                (__('landing.knowledge'), __('landing.knowledge_text'), 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'),
+                (__('landing.widget'), __('landing.widget_text'), 'M3 4h18v16H3z M3 9h18M7 6.5h.1M10 6.5h.1'),
+                (__('landing.insights'), __('landing.insights_text'), 'M4 4v16h16M9 15v-4m5 4V6m5 9V9')
               ]
             %}
               <article
@@ -227,16 +227,16 @@
         id="how-it-works"
         class="mx-auto max-w-7xl px-5 py-16 sm:px-10 lg:py-24"
       >
-        <p class="font-semibold text-primary">{{ t.common.how }}</p>
+        <p class="font-semibold text-primary">{{ __('common.how') }}</p>
         <h2 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-          {{ t.landing.steps }}
+          {{ __('landing.steps') }}
         </h2>
         <ol class="mt-10 grid gap-8 md:grid-cols-3">
           {%
             for title, description in [
-              (t.landing.upload, t.landing.upload_text),
-              (t.landing.customize, t.landing.customize_text),
-              (t.landing.embed, t.landing.embed_text)
+              (__('landing.upload'), __('landing.upload_text')),
+              (__('landing.customize'), __('landing.customize_text')),
+              (__('landing.embed'), __('landing.embed_text'))
             ]
           %}
             <li class="border-t border-base-300 pt-5">
@@ -258,11 +258,11 @@
         >
           <div class="py-12">
             <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-              {{ t.landing.team }}
+              {{ __('landing.team') }}
             </h2>
-            <p class="mt-3">{{ t.landing.invite }}</p>
+            <p class="mt-3">{{ __('landing.invite') }}</p>
             <div class="mt-6">
-              {{ action(t.auth.create, 'border-base-100 bg-base-100 text-primary hover:bg-base-200') }}
+              {{ action(__('auth.create'), 'border-base-100 bg-base-100 text-primary hover:bg-base-200') }}
             </div>
           </div>
           <div class="hidden w-72 md:block">{{ conversation() }}</div>
@@ -274,14 +274,14 @@
     >
       <a class="inline-flex text-primary" href="/">{{ brand() }}</a>
       <nav
-        aria-label="{{ t.landing.footer }}"
+        aria-label="{{ __('landing.footer') }}"
         class="flex flex-wrap gap-5 text-sm font-medium"
       >
         {{ links() }}
         {% if signed_in %}
-          <a href="/dashboard/view">{{ t.common.dashboard_short }}</a>
+          <a href="/dashboard/view">{{ __('common.dashboard_short') }}</a>
         {% else %}
-          <a href="/sign-in">{{ t.common.sign_in }}</a>
+          <a href="/sign-in">{{ __('common.sign_in') }}</a>
         {% endif %}
       </nav>
     </footer>

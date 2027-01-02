@@ -1,26 +1,20 @@
-from pathlib import Path
-
-from fastapi import Request
-from fastapi.templating import Jinja2Templates
+from fastapi import Request, Response
+from starlette.middleware.base import RequestResponseEndpoint
 
 from chathat.localization.catalogs.ar import MESSAGES as AR
 from chathat.localization.catalogs.en import MESSAGES as EN
 
 
-def catalog(request: Request) -> tuple[str, dict[str, dict[str, str]]]:
-    if request.cookies.get("chathat_language") == "ar":
-        return "ar", AR
-    return "en", EN
+async def localize(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    lang = "ar" if request.cookies.get("chathat_language") == "ar" else "en"
+    messages = AR if lang == "ar" else EN
 
+    def translate(key: str, default: str | None = None) -> str:
+        section, _, name = key.partition(".")
+        fallback = key if default is None else default
+        return messages.get(section, {}).get(name, fallback)
 
-def language_context(request: Request) -> dict[str, object]:
-    lang, messages = catalog(request)
-    return {"lang": lang, "t": messages}
-
-
-def localized_templates(directory: Path | None = None) -> Jinja2Templates:
-    shared = Path(__file__).resolve().parents[2] / "core" / "templates"
-    return Jinja2Templates(
-        directory=[directory, shared] if directory else [shared],
-        context_processors=[language_context],
-    )
+    request.state.lang = lang
+    request.state.translate = translate
+    request.state.validation = messages["validation"]
+    return await call_next(request)

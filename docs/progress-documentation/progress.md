@@ -1,8 +1,8 @@
 # ChatHat project progress
 
-**12 of 74 steps complete (16.2%)** · 1 historical test waiver · Updated 2026-12-30
+**12 of 74 steps complete (16.2%)** · 1 historical test waiver · Updated 2027-01-02
 
-**Next step** — [Phase 03, organization and user directory](phase_03/phase_3.md) (`P03-I02`).
+**Next batch** — [P03-I02 · Batch 2](phase_03/phase_3.md) covers the user list, workspace filters and access levels. [Batch 1](phase_03/phase_3_notes.md#p03-i02-batch-1) verified the organization list and direct staff permissions.
 
 Each [step](../chathat-implementation-plan.md#phase-map) counts once. Implementation, demonstration and required tests must all be verified. The original Phase 01 and 02 trackers retain separate records for historical evidence.
 
@@ -10,7 +10,7 @@ Each [step](../chathat-implementation-plan.md#phase-map) counts once. Implementa
 | --- | --- | --- | ---: | ---: | --- |
 | 01 — Containerized application foundation | Partial · 1 test waived | 01, 07, 02, 03, 04, 05 | 6/7 | 85.7% | [Tracker](phase_01/phase_1.md) · [Notes](phase_01/phase_1_notes.md) |
 | 02 — Organizations, identity and authorization | Completed | 01, 02, 03, 04, 05 | 5/5 | 100% | [Tracker](phase_02/phase_2.md) · [Notes](phase_02/phase_2_notes.md) |
-| 03 — Plans, entitlements and credit ledger | In progress | 01 | 1/7 | 14.3% | [Tracker](phase_03/phase_3.md) · [Notes](phase_03/phase_3_notes.md#p03-i01-platform-operator-access) |
+| 03 — Plans, entitlements and credit ledger | In progress | 01 | 1/7 | 14.3% | [Tracker](phase_03/phase_3.md) · [Notes](phase_03/phase_3_notes.md#p03-i02-batch-1) |
 | 04 — Chatbot configuration and knowledge-base relationships | Planned | — | 0/7 | 0% | [Tracker](phase_04/phase_4.md) |
 | 05 — Document library and asynchronous ingestion | Planned | — | 0/8 | 0% | [Tracker](phase_05/phase_5.md) |
 | 06 — Retrieval and grounded RAG answers | Planned | — | 0/8 | 0% | [Tracker](phase_06/phase_6.md) |

@@ -1,12 +1,12 @@
 {% extends "dashboard_layout.html" %}
-{% block title %}{{ t.common.account }} · ChatHat{% endblock %}
+{% block title %}{{ __('common.account') }} · ChatHat{% endblock %}
 {% block workspace %}
   <main class="mx-auto max-w-2xl px-5 py-8 sm:py-14">
     <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
-      {{ t.common.account }}
+      {{ __('common.account') }}
     </h1>
     <p class="mt-2 wrap-anywhere text-base-content/75">
-      {{ t.account.signed_in }}
+      {{ __('account.signed_in') }}
       <strong><bdi dir="ltr">{{ email }}</bdi></strong>
     </p>
     <section
@@ -15,22 +15,22 @@
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="google-title" class="text-xl font-bold">
-          {{ t.account.google }}
+          {{ __('account.google') }}
         </h2>
         {% if google_linked %}
           <span class="badge badge-soft badge-success"
-            >{{ t.account.connected }}</span
+            >{{ __('account.connected') }}</span
           >
         {% else %}
-          <span class="badge badge-soft">{{ t.account.disconnected }}</span>
+          <span class="badge badge-soft">{{ __('account.disconnected') }}</span>
         {% endif %}
       </div>
       {% if not google_enabled %}
-        <p class="mt-4">{{ t.account.disabled }}</p>
+        <p class="mt-4">{{ __('account.disabled') }}</p>
       {% elif google_linked %}
-        <p class="mt-4">{{ t.account.linked }}</p>
+        <p class="mt-4">{{ __('account.linked') }}</p>
       {% else %}
-        <p class="mt-4 text-base-content/75">{{ t.account.guide }}</p>
+        <p class="mt-4 text-base-content/75">{{ __('account.guide') }}</p>
         {% set reason = request.query_params.get("google_error") %}
         {% if reason %}
           <p
@@ -38,9 +38,9 @@
             class="mt-4 rounded-xl bg-error/10 p-4 text-sm text-error"
           >
             {% if reason in ("conflict", "unavailable") %}
-              {{ t.account[reason] }}
+              {{ __('account.' ~ reason) }}
             {% else %}
-              {{ t.account.retry }}
+              {{ __('account.retry') }}
             {% endif %}
           </p>
         {% endif %}
@@ -53,7 +53,7 @@
           hx-swap="none"
         >
           <button type="submit" class="btn btn-primary rounded-xl">
-            {{ t.account.link }}
+            {{ __('account.link') }}
           </button>
           <p class="mt-2 text-sm text-error" role="alert" x-text="error"></p>
         </form>

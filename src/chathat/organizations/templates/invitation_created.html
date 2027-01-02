@@ -1,8 +1,9 @@
+{% set __ = request.state.translate %}
 <div class="grid gap-3 rounded-2xl bg-base-200 p-4" x-data="invitationLink()">
-  <p class="font-semibold">{{ t.invite.ready }}</p>
-  <p class="text-base-content/75">{{ t.invite.share }}</p>
+  <p class="font-semibold">{{ __('invite.ready') }}</p>
+  <p class="text-base-content/75">{{ __('invite.share') }}</p>
   <label class="grid min-w-0 gap-2 font-medium"
-    >{{ t.invite.link }}
+    >{{ __('invite.link') }}
     <input
       class="input w-full rounded-xl bg-base-100 focus:outline-primary"
       type="text"
@@ -19,9 +20,9 @@
     class="btn btn-primary rounded-xl"
     @click="copy"
     x-text="copied ? $el.dataset.copied : $el.dataset.copy"
-    data-copied="{{ t.invite.copied }}"
-    data-copy="{{ t.invite.copy_link }}"
+    data-copied="{{ __('invite.copied') }}"
+    data-copy="{{ __('invite.copy_link') }}"
   >
-    {{ t.invite.copy_link }}
+    {{ __('invite.copy_link') }}
   </button>
 </div>

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}
-  {{ t.invite.accept }}
+  {{ __('invite.accept') }}
   · ChatHat
 {% endblock %}
-{% block intro %}{{ t.invite.waiting }}{% endblock %}
+{% block intro %}{{ __('invite.waiting') }}{% endblock %}
 {% block content %}
-  <h1 class="text-4xl font-bold tracking-tight">{{ t.invite.join }}</h1>
-  <p class="mt-3 text-base-content/75">{{ t.invite.instructions }}</p>
+  <h1 class="text-4xl font-bold tracking-tight">{{ __('invite.join') }}</h1>
+  <p class="mt-3 text-base-content/75">{{ __('invite.instructions') }}</p>
   <form
     class="mt-9 grid gap-5"
     method="post"
@@ -19,16 +19,16 @@
   >
     <input data-invitation-token type="hidden" name="token" :value="token" />
     <p class="text-sm text-error" role="alert" hidden :hidden="!!token">
-      {{ t.invite.missing }}
+      {{ __('invite.missing') }}
     </p>
     <label class="grid gap-2 text-sm font-medium"
-      >{{ t.invite.password }}
+      >{{ __('invite.password') }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="password"
         name="password"
         autocomplete="new-password"
-        placeholder="{{ t.auth.minimum }}"
+        placeholder="{{ __('auth.minimum') }}"
         minlength="6"
         maxlength="256"
         required
@@ -40,7 +40,7 @@
       disabled
       :disabled="!token"
     >
-      {{ t.invite.accept }}
+      {{ __('invite.accept') }}
       <span aria-hidden="true" class="rtl:-scale-x-100">→</span>
     </button>
     <p class="text-sm text-error" role="alert" x-text="error"></p>

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block intro %}{{ t.staff.workspace }}{% endblock %}
+{% block intro %}{{ __('staff.workspace') }}{% endblock %}
 {% block content %}
   <h1 class="text-4xl font-bold tracking-tight">
     {% block heading %}{% endblock %}
   </h1>
   {% if failed %}
     <p class="mt-4 rounded-xl bg-error/10 p-4 text-sm text-error" role="alert">
-      {{ t.staff.login_failed }}
+      {{ __('staff.login_failed') }}
     </p>
   {% endif %}
   {% block auth %}

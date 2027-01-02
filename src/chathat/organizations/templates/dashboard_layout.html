@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% macro role_label(role) -%}
-  {{ t.presets.get(role.name, role.name) if role.organization_id is none else role.name }}
+  {{ __('presets.' ~ role.name, role.name) if role.organization_id is none else role.name }}
 {%- endmacro %}
 {% block page %}
   <div class="workspace flex min-h-dvh flex-col">
@@ -12,13 +12,13 @@
           >{{ brand() }}</a
         >
         <nav
-          aria-label="{{ t.common.workspace }}"
+          aria-label="{{ __('common.workspace') }}"
           class="order-last flex w-full flex-wrap gap-1 text-sm font-semibold md:order-none md:w-auto"
         >
           {%
             for path, label, icon in [
-              ('/dashboard/view',t.common.dashboard,'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'),
-              ('/dashboard/account',t.common.account,'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0')
+              ('/dashboard/view',__('common.dashboard'),'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'),
+              ('/dashboard/account',__('common.account'),'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0')
             ]
           %}
             <a
@@ -49,7 +49,7 @@
       >
         <a href="/" class="font-bold text-base-content">ChatHat</a>
         <a class="hover:text-primary" href="/#how-it-works"
-          >{{ t.common.how }} {{ "↖" if lang == "ar" else "↗" }}</a
+          >{{ __('common.how') }} {{ "↖" if lang == "ar" else "↗" }}</a
         >
       </div>
     </footer>

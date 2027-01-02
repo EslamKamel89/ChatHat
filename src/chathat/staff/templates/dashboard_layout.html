@@ -11,19 +11,27 @@
         >
           {{ brand() }}
           <span class="badge badge-primary rounded-full"
-            >{{ t.staff.brand }}</span
+            >{{ __('staff.brand') }}</span
           >
         </a>
         <nav
-          aria-label="{{ t.staff.workspace }}"
+          aria-label="{{ __('staff.workspace') }}"
           class="order-last flex w-full flex-wrap gap-1 text-sm font-semibold md:order-none md:w-auto"
         >
           <a
             href="/staff"
             {% if request.url.path == "/staff" %}aria-current="page"{% endif %}
           >
-            {{ t.staff.overview }}
+            {{ __('staff.overview') }}
           </a>
+          {% if show_directory %}
+            <a
+              href="/staff/organizations"
+              {% if request.url.path == "/staff/organizations" %}aria-current="page"{% endif %}
+            >
+              {{ __('staff.organizations') }}
+            </a>
+          {% endif %}
         </nav>
         {{ preferences() }}
       </div>

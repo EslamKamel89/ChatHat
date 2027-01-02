@@ -1,0 +1,58 @@
+{% extends "dashboard_layout.html" %}
+{% block title %}{{ __('staff.organizations') }} · ChatHat{% endblock %}
+{% block workspace %}
+  <main class="mx-auto w-full max-w-6xl px-5 py-6 sm:p-10">
+    <h1 class="mb-6 text-3xl font-bold tracking-tight">
+      {{ __('staff.organizations') }}
+    </h1>
+    <section class="rounded-2xl border border-base-300 bg-base-100 p-5">
+      {% if organizations %}
+        <table class="table w-full table-fixed text-start">
+          <thead>
+            <tr>
+              <th class="w-28 text-start">{{ __('staff.organization_id') }}</th>
+              <th class="text-start">{{ __('staff.organization_name') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for id, name in organizations %}
+              <tr>
+                <td class="tabular-nums">{{ id }}</td>
+                <td class="font-medium wrap-anywhere"><bdi>{{ name }}</bdi></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-sm">{{ __('staff.page') }} {{ page }}</span>
+          <div class="flex gap-2">
+            {% if page > 1 %}
+              <a class="btn btn-sm" rel="prev" href="?page={{ page - 1 }}"
+                >{{ __('staff.previous') }}</a
+              >
+            {% endif %}
+            {% if has_next %}
+              <a
+                class="btn btn-sm btn-primary"
+                rel="next"
+                href="?page={{ page + 1 }}"
+                >{{ __('staff.next') }}</a
+              >
+            {% endif %}
+          </div>
+        </div>
+      {% elif page == 1 %}
+        <p>{{ __('staff.empty_directory') }}</p>
+      {% else %}
+        {% if page is none %}
+          <p role="alert">{{ __('staff.invalid_page') }}</p>
+        {% else %}
+          <p>{{ __('staff.empty_page') }}</p>
+        {% endif %}
+        <a class="btn btn-primary mt-4" href="/staff/organizations"
+          >{{ __('staff.first_page') }}</a
+        >
+      {% endif %}
+    </section>
+  </main>
+{% endblock %}

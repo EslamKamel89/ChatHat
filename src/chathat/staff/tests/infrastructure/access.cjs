@@ -27,7 +27,7 @@ function compose(args, input) {
 
 async function journey() {
   const password = randomUUID();
-  function bootstrap(action) {
+  function bootstrap(action, ...permissions) {
     compose(
       [
         "exec",
@@ -38,6 +38,7 @@ async function journey() {
         "chathat.staff.commands.bootstrap",
         action,
         "tester",
+        ...permissions,
       ],
       action === "create" ? password + "\n" : "",
     );
@@ -48,7 +49,7 @@ async function journey() {
   process.env.CHATHAT_PUBLIC_ORIGIN = baseURL;
   compose(["up", "-d", "--wait", "--wait-timeout", "90"]);
   bootstrap("create");
-  bootstrap("authorize");
+  bootstrap("grant", "staff.access");
   const browser = await chromium.launch({
     channel: process.env.CHROME_CHANNEL || "chrome",
   });
@@ -91,6 +92,53 @@ async function journey() {
     });
     const home = navigation.getByRole("link", { name: "Home" });
     assert.equal(await home.getAttribute("aria-current"), "page");
+    const organizations = navigation.getByRole("link", {
+      name: "Organizations",
+    });
+    assert.equal(await organizations.count(), 0);
+    assert.equal(
+      (await page.request.get("/staff/organizations")).status(),
+      403,
+    );
+    bootstrap("grant", "--all");
+    await page.reload();
+    await organizations.click();
+    await page.getByText("No organizations yet.").waitFor();
+    compose(
+      [
+        "exec",
+        "-T",
+        "test-db",
+        "psql",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "browser",
+        "-d",
+        "staff_browser",
+      ],
+      "INSERT INTO organizations (name) SELECT 'Workspace ' || n FROM generate_series(1,21) AS n;",
+    );
+    await page.reload();
+    assert.equal(await page.locator("tbody tr").count(), 20);
+    await page.getByRole("link", { name: "Next" }).click();
+    await page.getByText("Workspace 21", { exact: true }).waitFor();
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.getByRole("button", { name: "العربية" }).click();
+    await page.getByRole("heading", { name: "المؤسسات" }).waitFor();
+    await page.getByRole("link", { name: "السابق" }).click();
+    await page.getByText("Workspace 1", { exact: true }).waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.getByRole("button", { name: "English" }).click();
+    await page.getByRole("heading", { name: "Organizations" }).waitFor();
+    bootstrap("revoke", "directory.view");
+    assert.equal((await page.reload()).status(), 403);
+    await page.goto("/staff");
+    assert.equal(await organizations.count(), 0);
     await home.click();
     await staffHome.waitFor();
     assert.equal(new URL(page.url()).pathname, "/staff");
@@ -114,6 +162,14 @@ async function journey() {
     await login();
     await page.reload();
     await staffHome.waitFor();
+    bootstrap("grant", "staff.access", "directory.view");
+    await page.reload();
+    await organizations.waitFor();
+    bootstrap("revoke", "--all");
+    await page.reload();
+    await page.waitForURL("**/staff/login");
+    bootstrap("grant", "directory.view", "staff.access");
+    await login();
     bootstrap("disable");
     assert.equal((await page.request.get("/staff")).status(), 403);
     await page.reload();
@@ -131,11 +187,15 @@ async function journey() {
     });
     assert.equal(registration.status(), 201);
     assert.equal((await owner.request.get("/staff")).status(), 403);
+    assert.equal(
+      (await owner.request.get("/staff/organizations")).status(),
+      403,
+    );
     await owner.goto("/staff");
     await owner.waitForURL("**/staff/login");
     await checkLanguage(owner);
     console.log(
-      "Staff layouts, navigation, theme, mobile RTL, CSRF rejection, logout, reload, disable and owner denial passed through Nginx.",
+      "Organization permissions, paging, staff layouts, navigation, theme, mobile RTL, CSRF rejection, logout, reload, disable and owner denial passed through Nginx.",
     );
   } finally {
     await browser.close();

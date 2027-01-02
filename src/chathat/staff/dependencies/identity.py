@@ -14,14 +14,19 @@ from chathat.auth.services.cookies import secure_cookies
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.state import AppStateDependency
 from chathat.core.utils.debug import pr
-from chathat.staff.models.access import PlatformOperator, StaffSession
+from chathat.staff.database.permissions import operator_permissions
+from chathat.staff.models.access import PermissionCode, PlatformOperator, StaffSession
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StaffIdentity:
     operator_id: int
+    permissions: frozenset[PermissionCode]
     token_digest: str = field(repr=False)
     csrf: str = field(repr=False)
+
+    def has_permission(self, code: PermissionCode) -> bool:
+        return code in self.permissions
 
 
 StaffFailure = Literal["expired", "invalid", "forbidden", "login_failed"]
@@ -51,7 +56,6 @@ async def require_staff_identity(
         select(
             StaffSession.operator_id,
             PlatformOperator.disabled,
-            PlatformOperator.can_access_staff,
         )
         .join(PlatformOperator)
         .where(
@@ -63,12 +67,16 @@ async def require_staff_identity(
     if active is None:
         pr("no_active_session", "staff.session.rejected")
         raise StaffAccessDenied("expired")
-    operator_id, disabled, can_access = active
-    if disabled or not can_access:
+    operator_id, disabled = active
+    permissions = await operator_permissions(session, operator_id)
+    if disabled or PermissionCode.STAFF_ACCESS not in permissions:
         pr("forbidden", "staff.session.rejected")
         raise StaffAccessDenied("forbidden")
     return StaffIdentity(
-        operator_id=operator_id, token_digest=digest, csrf=csrf_token(token)
+        operator_id=operator_id,
+        permissions=permissions,
+        token_digest=digest,
+        csrf=csrf_token(token),
     )
 
 

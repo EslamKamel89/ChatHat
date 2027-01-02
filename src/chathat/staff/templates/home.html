@@ -1,5 +1,5 @@
 {% extends "dashboard_layout.html" %}
-{% block title %}{{ t.staff.home }} · ChatHat{% endblock %}
+{% block title %}{{ __('staff.home') }} · ChatHat{% endblock %}
 {% block workspace %}
   <main class="mx-auto w-full max-w-6xl px-5 py-6 sm:p-10">
     <section
@@ -7,19 +7,19 @@
     >
       <div class="min-w-0 py-9">
         <span class="badge rounded-full border-white/30 bg-white/10 text-white">
-          {{ t.staff.operator }}
+          {{ __('staff.operator') }}
         </span>
         <h1 class="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-          {{ t.staff.home }}
+          {{ __('staff.home') }}
         </h1>
-        <p class="mt-2 text-sm">{{ t.staff.session }}</p>
+        <p class="mt-2 text-sm">{{ __('staff.session') }}</p>
         <form class="mt-5" method="post" action="/staff/logout">
           <input type="hidden" name="csrf" value="{{ csrf }}" />
           <button
             type="submit"
             class="link cursor-pointer text-sm font-semibold"
           >
-            {{ t.common.sign_out }}
+            {{ __('common.sign_out') }}
           </button>
         </form>
       </div>

@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, Request, Response
 from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
 from sqlmodel import col, delete, select
 
 from chathat.auth.services.authentication import (
@@ -17,16 +18,26 @@ from chathat.auth.services.cookies import secure_cookies
 from chathat.core.dependencies.database import SessionDependency
 from chathat.core.dependencies.state import AppStateDependency
 from chathat.core.utils.debug import pr
-from chathat.localization.services.templates import localized_templates
+from chathat.staff.database.permissions import operator_permissions
 from chathat.staff.dependencies.identity import (
     StaffAccessDenied,
     StaffIdentityDependency,
     cookie_name,
 )
-from chathat.staff.models.access import PlatformOperator, StaffEvent, StaffSession
+from chathat.staff.models.access import (
+    PermissionCode,
+    PlatformOperator,
+    StaffEvent,
+    StaffSession,
+)
 
 router = APIRouter(prefix="/staff")
-templates = localized_templates(Path(__file__).parent.parent / "templates")
+templates = Jinja2Templates(
+    directory=[
+        Path(__file__).resolve().parents[1] / "templates",
+        Path(__file__).resolve().parents[2] / "core" / "templates",
+    ]
+)
 PAGE_HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -76,15 +87,13 @@ async def login(
         operator = (await session.exec(lookup)).one_or_none()
         encoded = operator.password_hash if operator is not None else None
         valid = await verify_password(encoded, password)
-        if (
-            operator is None
-            or not valid
-            or operator.disabled
-            or not operator.can_access_staff
-        ):
+        if operator is None or not valid or operator.disabled or operator.id is None:
             pr("denied", "staff.login.rejected")
             raise StaffAccessDenied("login_failed")
-        assert operator.id is not None
+        permissions = await operator_permissions(session, operator.id)
+        if PermissionCode.STAFF_ACCESS not in permissions:
+            pr("denied", "staff.login.rejected")
+            raise StaffAccessDenied("login_failed")
         previous = request.cookies.get(name, "")
         if TOKEN_PATTERN.fullmatch(previous):
             await session.exec(
@@ -121,7 +130,13 @@ async def login(
 @router.get("")
 async def home(request: Request, identity: StaffIdentityDependency) -> Response:
     return templates.TemplateResponse(
-        request, "home.html", {"csrf": identity.csrf}, headers=PAGE_HEADERS
+        request,
+        "home.html",
+        {
+            "csrf": identity.csrf,
+            "show_directory": identity.has_permission(PermissionCode.DIRECTORY_VIEW),
+        },
+        headers=PAGE_HEADERS,
     )
 
 

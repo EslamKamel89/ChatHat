@@ -16,15 +16,132 @@ chathat_api() {
 chathat_db() {
   chathat_api python -m alembic "$@"
 }
+
+chathat_bootstrap() {
+  chathat_api python -m chathat.staff.commands.bootstrap "$@"
+}
 ```
 
 ## Start the development stack
+
+For a fresh database, follow steps 1–6 in order. On later starts with an
+initialized database, repeat steps 2–3. Staff accounts, grants and demo data
+persist across restarts.
+
+### 1. Prepare the local environment
+
+Start Docker with Compose V2 and load the [Bash helpers](#bash-helpers) from
+the repository root. Keep your existing `.env` if you already have one.
+On a fresh checkout, create it without overwriting an existing file.
+
+```bash
+test -f .env || cp .env.example .env
+```
+
+Set `CHATHAT_DB_PASSWORD` to a URL-safe password and set
+`CHATHAT_PGADMIN_PASSWORD`. Keep both in your local `.env`. The examples
+use `CHATHAT_DEV_PORT=8000` and `CHATHAT_PUBLIC_ORIGIN=http://127.0.0.1:8000`.
+If you change the port, update the origin and the URLs below to match.
+
+### 2. Create the schema and start the services
+
+Run the migration in a one-off API container first. Wait for it to succeed
+before starting the application.
 
 ```bash
 chathat_dev run --rm --build api python -m alembic upgrade head
 chathat_dev up --build -d --wait
 chathat_dev ps
 ```
+
+### 3. Verify startup and automatic system data seeding
+
+**System data is seeded automatically.** Before the API reports ready,
+[the startup handler](src/chathat/core/application/lifespan.py) runs
+[`seed_system_data`](src/chathat/core/database/seed.py) in one transaction.
+It inserts missing shared roles and platform permission codes. Repeated
+starts preserve existing records. If seeding fails, the transaction rolls
+back and startup stops. Inspect `chathat_dev logs api` for the cause.
+
+```bash
+chathat_db current
+chathat_db heads
+curl -fsS http://127.0.0.1:8000/health
+```
+
+The applied revision should match the repository head, currently
+`0009_platform_permissions`. Nginx should return `{"status":"ok"}`.
+To inspect the seeded records, run these read-only queries.
+
+```bash
+chathat_dev exec db psql -U chathat -d chathat -c 'SELECT name, permissions FROM roles WHERE organization_id IS NULL ORDER BY name;'
+chathat_dev exec db psql -U chathat -d chathat -c 'SELECT code FROM platform_permissions ORDER BY code;'
+```
+
+| Seeded records | Expected values |
+| --- | --- |
+| Shared customer roles | Member directory reader (`members.read`), Organization profile reader (`organization.read`) |
+| Platform permission codes | `directory.view`, `staff.access` |
+
+Startup leaves staff accounts, permission assignments and demo customers
+for you to create explicitly.
+
+### 4. Create a staff operator and grant permissions
+
+From a trusted administrator terminal, replace `islam` with your preferred
+username. Enter a unique 12–256 character password at the hidden prompt.
+
+```bash
+chathat_bootstrap create islam
+```
+
+The new account starts without access. Choose **one** of the following grants.
+For a local operator with every permission in the current release, run this command.
+
+```bash
+chathat_bootstrap grant islam --all
+```
+
+To explicitly select sign-in and directory access, use this command instead.
+
+```bash
+chathat_bootstrap grant islam staff.access directory.view
+```
+
+Both commands grant the same two codes today. Future codes require another
+grant. Expect `Updated` when a change is made and `Unchanged` on replay.
+See [staff permission commands](#staff-permission-commands) for revocation.
+
+Sign in at [Staff sign-in](http://127.0.0.1:8000/staff/login) and select
+**Organizations**. On a fresh database, expect **No organizations yet.**
+
+### 5. Seed fictional customers
+
+Run the [demo command](src/chathat/staff/commands/demo.py) only in local
+development. Enter a separate 12–256 character password for the four demo
+accounts when prompted.
+
+```bash
+chathat_api python -m chathat.staff.commands.demo
+```
+
+The first run should print `Created 2 organizations`. Repeating the command
+should print `Created 0 organizations` and preserve the existing passwords.
+
+| Organization | Owner | Member |
+| --- | --- | --- |
+| Northstar | `northstar.owner@example.com` | `northstar.member@example.com` |
+| Cedar | `cedar.owner@example.com` | `cedar.member@example.com` |
+
+### 6. Verify the initialized workspace
+
+Refresh [Staff → Organizations](http://127.0.0.1:8000/staff/organizations).
+You should see Northstar and Cedar. In a private browser window, open
+[Customer sign-in](http://127.0.0.1:8000/sign-in) and use
+`northstar.owner@example.com` with the demo password. Confirm that the
+customer dashboard opens for Northstar and that visiting
+[staff home](http://127.0.0.1:8000/staff) in that window takes you to staff
+sign-in.
 
 ## Format changed files
 
@@ -58,7 +175,7 @@ chathat_db heads
 
 ### Apply pending migrations
 
-The API seeds shared roles before readiness. If the API cannot start because
+The API seeds shared roles and platform permissions before readiness. If the API cannot start because
 the schema is missing, repeat the one-off migration and startup commands above.
 With a running API, use the following command.
 
@@ -107,8 +224,8 @@ chathat_api printenv CHATHAT_PUBLIC_ORIGIN
 Use the helpers above after migrating and rebuilding the development stack. Restrict API shell access to trusted administrators. The bootstrap command uses that shell authority and records the actor as `bootstrap`. Keep individual administrator attribution in the shell access logs.
 
 ```bash
-chathat_api python -m chathat.staff.commands.bootstrap create alex
-chathat_api python -m chathat.staff.commands.bootstrap authorize alex
+chathat_bootstrap create alex
+chathat_bootstrap grant alex staff.access
 ```
 
 Enter a unique 12–256 character password at the hidden prompt. Usernames start with a lowercase letter and use 3–64 lowercase letters, digits, dots, underscores or hyphens. Creation grants no access. Replaying creation preserves the original password.
@@ -123,13 +240,59 @@ home page and submit an empty form to the logout route.
 ```
 
 Expect `403`. Reload the staff home and confirm the session is still active.
+
+### Staff permission commands
+
+Use one or more codes after the username. These examples show alternative ways to grant access.
+
+```bash
+chathat_bootstrap grant alex staff.access
+chathat_bootstrap grant alex staff.access directory.view
+chathat_bootstrap grant alex --all
+```
+
+Grant `staff.access` first or include it in the same command. Order does not matter.
+An unknown code rejects the entire list. Replayed or repeated codes produce no duplicate
+assignments or events. Each changed permission records the operator, code and action
+in the same transaction. Disabled operators cannot receive grants.
+
+Use `revoke` with the same syntax. Choose a command according to the access you want to remove.
+
+```bash
+chathat_bootstrap revoke alex directory.view
+chathat_bootstrap revoke alex directory.view staff.access
+chathat_bootstrap revoke alex --all
+```
+
+`--all` selects the codes supported by the current release. Use it on its own.
+Revoking only `staff.access` ends existing sessions but keeps other assignments.
+Granting it again requires a fresh sign-in.
+
+### Staff organization directory
+
+After applying migration `0009_platform_permissions`, use an authorized, active operator. Existing operators start without directory access.
+
+```bash
+chathat_bootstrap grant alex directory.view
+```
+
+Refresh staff home and choose **Organizations**. The read-only list shows organization IDs and names, ordered by ID, with 20 rows per page. With no workspaces, expect an empty state. With [fictional customers](#fictional-customers), look for Northstar and Cedar. Open `/staff/organizations?page=0` and use **First page** to recover.
+
+```bash
+chathat_bootstrap revoke alex directory.view
+```
+
+Reload the directory to verify HTTP 403. Staff home remains available and no longer shows the link. Repeating either command leaves the grant unchanged and adds no duplicate audit event.
+
+### Disable a disposable staff operator
+
 In another terminal with the helpers loaded, run this command for the disposable operator.
 
 ```bash
-chathat_api python -m chathat.staff.commands.bootstrap disable alex
+chathat_bootstrap disable alex
 ```
 
-Refresh staff home and confirm the browser returns to `/staff/login`. Disable permanently retires the username and deletes its sessions. A customer owner opening `/staff` without a staff session also goes to staff sign-in. A direct request without an HTML `Accept` header receives HTTP 403. Staff sessions last eight hours.
+Refresh staff home and confirm the browser returns to `/staff/login`. Disable permanently retires the username and clears its assignments and sessions. A customer owner opening `/staff` without a staff session also goes to staff sign-in. A direct request without an HTML `Accept` header receives HTTP 403. Staff sessions last eight hours.
 
 ### Browser error checks
 

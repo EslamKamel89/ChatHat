@@ -15,13 +15,21 @@ from chathat.core.settings.config import Config
 from chathat.core.tests.database.support import (
     database_resources,
     disposable_database,
+    execute,
     migrate,
     scalar,
 )
 from chathat.main import create_app
 from chathat.staff.commands.bootstrap import manage
 from chathat.staff.commands.demo import run
-from chathat.staff.models.access import StaffEvent, StaffSession, PlatformOperator
+from chathat.staff.models.access import (
+    StaffEvent,
+    StaffSession,
+    PlatformOperator,
+    PlatformPermission,
+    PlatformOperatorPermission,
+)
+from chathat.staff.database.permissions import operator_permissions
 
 ORIGIN = "https://staff.example"
 COOKIE = "__Host-chathat_staff"
@@ -40,25 +48,34 @@ def staff_config(url: URL) -> Config:
 
 
 async def command(
-    url: URL, action: str, password: str = "", *, username: str = "tester"
+    url: URL,
+    action: str,
+    password: str = "",
+    *,
+    username: str = "tester",
+    permissions: tuple[str, ...] = (),
 ) -> bool:
     async with database_resources(url) as db, db.sessions() as session:
-        return await manage(session, action, username, password)
+        return await manage(
+            session, action, username, password, permissions=permissions
+        )
 
 
 async def check_history(url: URL) -> None:
     async with database_resources(url) as db, db.sessions() as session:
         assert not (await session.exec(select(StaffSession))).all()
         operator = (await session.exec(select(PlatformOperator))).one()
-        assert operator.disabled and not operator.can_access_staff
+        assert operator.disabled and operator.id is not None
+        assert not await operator_permissions(session, operator.id)
         events = (await session.exec(select(StaffEvent).order_by(StaffEvent.id))).all()
         assert [(event.actor, event.action, event.target_id) for event in events] == [
             ("bootstrap", "create", operator.id),
-            ("bootstrap", "authorize", operator.id),
+            ("bootstrap", "grant", operator.id),
             (f"operator:{operator.id}", "login", operator.id),
             (f"operator:{operator.id}", "logout", operator.id),
             (f"operator:{operator.id}", "login", operator.id),
             (f"operator:{operator.id}", "login", operator.id),
+            ("bootstrap", "revoke", operator.id),
             ("bootstrap", "disable", operator.id),
         ]
 
@@ -71,7 +88,9 @@ def test_staff_login_form_validation() -> None:
     with disposable_database() as url:
         migrate(url, "head")
         assert asyncio.run(command(url, "create", password, username=username))
-        assert asyncio.run(command(url, "authorize", username=username))
+        assert asyncio.run(
+            command(url, "grant", permissions=("staff.access",), username=username)
+        )
         with TestClient(
             create_app(config=staff_config(url)),
             base_url=ORIGIN,
@@ -133,7 +152,7 @@ def test_concurrent_staff_logout_records_one_revocation() -> None:
         migrate(url, "head")
         password = token_urlsafe()
         assert asyncio.run(command(url, "create", password))
-        assert asyncio.run(command(url, "authorize"))
+        assert asyncio.run(command(url, "grant", permissions=("staff.access",)))
         with TestClient(
             create_app(config=staff_config(url)),
             base_url=ORIGIN,
@@ -205,8 +224,8 @@ def test_staff_access() -> None:
             assert "تعذر تسجيل الدخول" in denied.text and password not in denied.text
             assert 'action="/staff/login"' in denied.text
             assert "/staff/logout" not in denied.text and "<nav" not in denied.text
-            assert asyncio.run(command(url, "authorize"))
-            assert not asyncio.run(command(url, "authorize"))
+            assert asyncio.run(command(url, "grant", permissions=("staff.access",)))
+            assert not asyncio.run(command(url, "grant", permissions=("staff.access",)))
             for invalid in (
                 {},
                 {"Origin": "null"},
@@ -330,7 +349,7 @@ def test_staff_access() -> None:
             assert asyncio.run(command(url, "disable"))
             assert not asyncio.run(command(url, "disable"))
             with pytest.raises(ValueError):
-                asyncio.run(command(url, "authorize"))
+                asyncio.run(command(url, "grant", permissions=("staff.access",)))
             assert client.get("/staff").status_code == 403
             assert client.post("/staff/logout").status_code == 403
             assert (
@@ -374,11 +393,23 @@ def test_server_rechecks_access(failure: str) -> None:
                 username="blocked",
                 password_hash="unused",
                 disabled=failure == "disabled",
-                can_access_staff=failure != "permission",
             )
             session.add(operator)
             await session.flush()
             assert operator.id is not None
+            if failure != "permission":
+                access = (
+                    await session.exec(
+                        select(PlatformPermission).where(
+                            PlatformPermission.code == "staff.access"
+                        )
+                    )
+                ).one()
+                session.add(
+                    PlatformOperatorPermission(
+                        operator_id=operator.id, permission_id=access.id
+                    )
+                )
             session.add(
                 StaffSession(
                     operator_id=operator.id,
@@ -421,3 +452,180 @@ def test_server_rechecks_access(failure: str) -> None:
                 ).status_code
                 == 403
             )
+
+
+def test_directory_migration_requires_explicit_grant() -> None:
+    with disposable_database() as url:
+        migrate(url, "0008_staff_access")
+        legacy = """
+            INSERT INTO platform_operators (username,password_hash,can_access_staff,disabled)
+            VALUES ('existing','unused',true,false),
+                   ('pending','unused',false,false),
+                   ('disabled','unused',true,true)
+        """
+        asyncio.run(execute(url, legacy))
+        assignments = """
+            SELECT array_agg(o.username || '=' || p.code)
+            FROM platform_operator_permissions a
+            JOIN platform_operators o ON o.id = a.operator_id
+            JOIN platform_permissions p ON p.id = a.permission_id
+        """
+        migrate(url, "head")
+        assert asyncio.run(scalar(url, assignments)) == ["existing=staff.access"]
+        migrate(url, "0008_staff_access", downgrade=True)
+        grants = (
+            "SELECT array_agg(can_access_staff ORDER BY id) FROM platform_operators"
+        )
+        assert asyncio.run(scalar(url, grants)) == [True, False, False]
+        migrate(url, "head")
+        assert asyncio.run(scalar(url, assignments)) == ["existing=staff.access"]
+
+
+def test_organization_directory() -> None:
+    path = "/staff/organizations"
+    password = token_urlsafe()
+    with disposable_database() as url:
+        migrate(url, "head")
+        assert asyncio.run(command(url, "create", password))
+        with pytest.raises(ValueError):
+            asyncio.run(command(url, "grant", permissions=("directory.view",)))
+        assert asyncio.run(command(url, "grant", permissions=("staff.access",)))
+        with TestClient(
+            create_app(config=staff_config(url)),
+            base_url=ORIGIN,
+            follow_redirects=False,
+        ) as client:
+            assert client.get(path).status_code == 403
+            login = client.post(
+                "/staff/login",
+                data={"username": "tester", "password": password},
+                headers={"Origin": ORIGIN},
+            )
+            assert login.status_code == 303
+            assert path not in client.get("/staff").text
+            assert client.get(path + "?page=bad").status_code == 403
+            assert asyncio.run(command(url, "grant", permissions=("directory.view",)))
+            assert not asyncio.run(
+                command(url, "grant", permissions=("directory.view",))
+            )
+            assert path in client.get("/staff").text
+            empty = client.get(path)
+            assert "No organizations yet." in empty.text
+            assert "First page" not in empty.text
+            asyncio.run(
+                execute(
+                    url,
+                    """
+                INSERT INTO organizations (name)
+                SELECT 'Workspace ' || n FROM generate_series(1,20) AS n;
+                INSERT INTO users (email,organization_id,is_owner,password_hash,google_sub)
+                VALUES ('hidden@example.com',1,true,'secret-hash','private-sub');
+            """,
+                )
+            )
+            first = client.get(path)
+            assert (
+                first.status_code == 200
+                and first.headers["cache-control"] == "no-store"
+            )
+            assert list(first.context["organizations"]) == [
+                (n, f"Workspace {n}") for n in range(1, 21)
+            ]
+            assert 'rel="next"' not in first.text and 'rel="prev"' not in first.text
+            assert all(
+                value not in first.text
+                for value in ("hidden@example.com", "secret-hash", "private-sub")
+            )
+            asyncio.run(
+                execute(
+                    url,
+                    "INSERT INTO organizations(name) VALUES ('<script>unsafe</script>')",
+                )
+            )
+            assert 'href="?page=2"' in client.get(path).text
+            second = client.get(path + "?page=2")
+            assert 'href="?page=1"' in second.text and 'rel="next"' not in second.text
+            assert (
+                "&lt;script&gt;unsafe" in second.text
+                and "Workspace 20" not in second.text
+            )
+            beyond_last = client.get(path + "?page=3")
+            assert beyond_last.status_code == 200
+            assert "No organizations on this page." in beyond_last.text
+            assert "First page" in beyond_last.text
+            for value in ("", "0", "01", "-1", "2.0", "1&page=2", "1234567890", "abc"):
+                rejected = client.get(path + "?page=" + value)
+                assert rejected.status_code == 400 and "First page" in rejected.text
+                assert "Invalid page." in rejected.text
+                assert "Workspace 1" not in rejected.text
+            assert client.post(path).status_code == 405
+            assert asyncio.run(command(url, "revoke", permissions=("directory.view",)))
+            assert not asyncio.run(
+                command(url, "revoke", permissions=("directory.view",))
+            )
+            assert client.get(path).status_code == 403
+            assert path not in client.get("/staff").text
+            actions = asyncio.run(
+                scalar(
+                    url,
+                    "SELECT array_agg(concat_ws(' ',action,permission_code) ORDER BY id) FROM staff_events",
+                )
+            )
+            assert actions == [
+                "create",
+                "grant staff.access",
+                "login",
+                "grant directory.view",
+                "revoke directory.view",
+            ]
+            assert asyncio.run(command(url, "grant", permissions=("directory.view",)))
+            assert asyncio.run(command(url, "disable"))
+            assert client.get(path).status_code == 403
+            assert (
+                asyncio.run(
+                    scalar(
+                        url, "SELECT EXISTS(SELECT FROM platform_operator_permissions)"
+                    )
+                )
+                is False
+            )
+
+
+def test_staff_access_revocation_invalidates_sessions_after_regrant() -> None:
+    with disposable_database() as url:
+        migrate(url, "head")
+        password = token_urlsafe()
+        assert asyncio.run(command(url, "create", password))
+        assert asyncio.run(
+            command(url, "grant", permissions=("directory.view", "staff.access"))
+        )
+        with TestClient(
+            create_app(config=staff_config(url)),
+            base_url=ORIGIN,
+            follow_redirects=False,
+        ) as client:
+            data = {"username": "tester", "password": password}
+            assert (
+                client.post(
+                    "/staff/login", headers={"Origin": ORIGIN}, data=data
+                ).status_code
+                == 303
+            )
+            assert client.get("/staff/organizations").status_code == 200
+            assert asyncio.run(command(url, "revoke", permissions=("staff.access",)))
+            assert client.get("/staff/organizations").status_code == 403
+            assert (
+                client.post(
+                    "/staff/login", headers={"Origin": ORIGIN}, data=data
+                ).status_code
+                == 401
+            )
+            assert asyncio.run(command(url, "grant", permissions=("staff.access",)))
+            assert client.get("/staff").status_code == 403
+            assert (
+                client.post(
+                    "/staff/login", headers={"Origin": ORIGIN}, data=data
+                ).status_code
+                == 303
+            )
+            assert client.get("/staff/organizations").status_code == 200

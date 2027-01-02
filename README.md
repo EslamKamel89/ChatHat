@@ -2,7 +2,7 @@
 
 **ChatHat** is a multi-tenant SaaS platform for creating AI-powered website chatbots. Organizations can configure and publish chatbots, connect reusable knowledge bases, upload documents, and embed a chatbot on their websites. ChatHat is designed to answer visitors using the organization's own content, offer support actions when information is insufficient, and provide administrators with conversation and answer-inspection tools.
 
-> **Project status:** Phase 03 is underway. [Platform operator access](docs/progress-documentation/phase_03/phase_3_notes.md#p03-i01-platform-operator-access) is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. [Staff access](commands.md#staff-access) uses separate credentials and a restricted bootstrap command.
+> **Project status:** Phase 03 is underway. [Platform operator access](docs/progress-documentation/phase_03/phase_3_notes.md#p03-i01-platform-operator-access) is complete. ChatHat has password and Google sign-in, tenant-scoped roles, owner and member invitations, and dashboard pages for role management, organization profiles and account settings. [Staff access](commands.md#staff-access) uses separate credentials and a restricted bootstrap command. Operators with directory access can [browse organizations](commands.md#staff-organization-directory).
 
 ## Planned technology stack
 
@@ -57,7 +57,7 @@ Missing, duplicate or mismatched headers return HTTP 403. See
 [staff access](commands.md#staff-access) for a local check.
 
 Apply migrations in a one-off API container before starting the server. The
-server needs the roles table to seed shared roles before it reports ready.
+server seeds shared customer roles and the platform permission catalog before readiness.
 
 ```sh
 docker compose -f compose.yaml -f compose.dev.yaml run --rm --build api python -m alembic upgrade head
@@ -158,6 +158,31 @@ Under **Member access**, select a role and choose **Save role**. Choose **No rol
 to revoke the assignment. Owners always have full access. Each successful save
 reloads the page, so save one form at a time.
 
+## Platform permissions
+
+Staff operators belong to no customer organization. Each operator receives direct
+assignments through `platform_operator_permissions`. The composite key prevents
+duplicate grants. Customer roles and permissions have no effect on staff access.
+
+- `staff.access` allows sign-in and is required for every protected staff page.
+- `directory.view` also enables **Staff → Organizations** and its read-only endpoint.
+
+[Bootstrap commands](commands.md#staff-permission-commands) accept a single code,
+a list or `--all`. Each request loads current grants from PostgreSQL. Revoking
+`staff.access` ends all staff sessions for that operator. Other assignments
+remain until revoked. Disable blocks access independently and clears grants
+and sessions.
+
+To add a permission, extend [PermissionCode](src/chathat/staff/models/access.py),
+restart the API and enforce the new code in the relevant server route and
+navigation. Startup inserts missing catalog entries without changing grants.
+New codes require no schema migration and no operator inherits them automatically.
+
+Migration `0009_platform_permissions` converts active staff access from
+`0008_staff_access` without granting directory access. Downgrading restores
+the staff access flag. The older schema cannot retain other assignments or
+the permission-code column on historical audit events.
+
 ## Frontend conventions
 
 Use HTMX for customer requests. Customer sign-in, registration and invitation acceptance use
@@ -179,7 +204,7 @@ Staff sign-in and sign-out use ordinary HTML forms. `POST /staff/login`
 checks the public origin and validates `username` and `password`. Invalid
 fields and incorrect credentials show the same localized HTTP 401 response.
 `GET /staff` and `POST /staff/logout` use `StaffIdentityDependency` to check
-the staff cookie, session expiry, operator status and staff permission on each
+the staff cookie, session expiry, operator status and `staff.access` on each
 request. The home page supplies a hidden `csrf` field. A missing or incorrect
 value returns HTTP 403 and leaves the session active. A valid submission
 revokes the session and records the logout in one transaction.
@@ -234,10 +259,17 @@ Changing languages after a failed staff sign-in opens a fresh sign-in page.
 After a rejected logout token it returns to staff home. Neither action
 resubmits the form.
 
-Use `localized_templates` from `chathat.localization.services.templates`
-for both pages and HTMX fragments. Its request context supplies `lang` and
-`t`. Add matching entries in `src/chathat/localization/catalogs/en.py` and
-`ar.py`, grouped by feature, and render labels such as `{{ t.invite.ready }}`.
+Use `Jinja2Templates` for pages and HTMX fragments. The `localize` middleware
+selects the catalog once per request. The base template sets `lang` from
+`request.state.lang` and defines `__` for translation. In standalone fragments,
+add `{% set __ = request.state.translate %}` at the top.
+
+Add matching entries in `src/chathat/localization/catalogs/en.py` and
+`ar.py`, grouped by feature. Use `{{ __("invite.ready") }}` for a label.
+Only the first dot separates the group from the key, so
+`{{ __("permissions.members.read") }}` looks up `members.read` in `permissions`.
+Missing translations return the key or an optional second argument.
+
 Full pages extend `src/chathat/core/templates/base.html` directly or through
 a layout and include `{{ preferences() }}` in their header. The shared base
 sets the document language and text direction. Use logical spacing and

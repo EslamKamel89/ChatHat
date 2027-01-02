@@ -1,7 +1,7 @@
 Project ChatHat {
   database_type: 'PostgreSQL'
   Note: '''
-  The current section describes PostgreSQL after Alembic 0008_staff_access, including migration bookkeeping. Migration 0001 installs the vector extension. No current application column stores an embedding.
+  The current section describes PostgreSQL after Alembic 0009_platform_permissions, including migration bookkeeping. Migration 0001 installs the vector extension. No current application column stores an embedding.
   All examples are fictional. Maya owns North Bicycle Studio (42), Sam joins as a member (102), and Alex (8) administers ChatHat independently. Times are UTC. Digests and vectors are abbreviated for display.
   Follow the foreign keys to see which identities PostgreSQL checks. Authorization still runs on the server. An organization ID supplied by a browser cannot prove membership.
   Defaults shown in brackets run in PostgreSQL. Notes identify values supplied by the application, including updated_at changes and access flags. The generated expression for roles.scope_id is recorded in its note.
@@ -9,10 +9,10 @@ Project ChatHat {
   '''
 }
 
-// CURRENT CHECKOUT — migrations 0001 through 0008
+// CURRENT CHECKOUT — migrations 0001 through 0009
 
 Table alembic_version {
-  version_num varchar(32) [pk, note: 'Applied revision identifier. For this linear migration history the row reads 0008_staff_access after upgrade. A database at 0007_invitation_owner lacks the three staff tables.']
+  version_num varchar(32) [pk, note: 'Applied revision identifier. For this linear migration history the row reads 0009_platform_permissions after upgrade. A database at 0007_invitation_owner lacks the three staff tables.']
   Note: 'Migration bookkeeping managed by Alembic. Inspect this row to identify the schema revision before troubleshooting a missing table. Application workflows leave it alone.'
 }
 
@@ -141,10 +141,25 @@ Table platform_operators {
   id integer [pk, increment, note: 'Internal staff key. Alex is operator 8. The number belongs to the staff namespace even if a customer also has user ID 8.']
   username varchar(64) [not null, unique, note: 'Sign-in name such as alex.ops. Bootstrap accepts 3–64 lowercase letters, digits, dots, underscores or hyphens with a letter first. Repeating create leaves the original credentials intact.']
   password_hash varchar(255) [not null, note: 'Argon2id verifier produced from the hidden bootstrap prompt. A stored value starts with $argon2id$. Excluded from normal model serialization and staff events.']
-  can_access_staff boolean [not null, note: 'Bootstrap sets false on creation and true on authorize. The server requires true on login and every protected request. No database default.']
-  disabled boolean [not null, note: 'Initially false in application code. Disable sets true, clears the grant and revokes every session for operator 8. Bootstrap refuses to authorize a disabled account again.']
+  disabled boolean [not null, note: 'An independent sign-in block. Disable clears assignments and sessions and prevents new grants.']
 
-  Note: 'One internal identity per username. Alex can enter the staff workspace only after a separate grant. No customer membership, organization ID or tenant role is attached. The bootstrap command relies on trusted shell access.'
+  Note: 'One internal identity per username. No tenant membership or platform role. The bootstrap command relies on trusted shell access.'
+}
+
+Table platform_permissions {
+  id integer [pk, increment]
+  code varchar(128) [not null, unique, note: 'Stable permission code such as staff.access or directory.view. Startup inserts missing codes from PermissionCode.']
+}
+
+Table platform_operator_permissions {
+  operator_id integer [not null, ref: > platform_operators.id]
+  permission_id integer [not null, ref: > platform_permissions.id]
+
+  indexes {
+    (operator_id, permission_id) [pk]
+  }
+
+  Note: 'Each row grants one permission directly to one operator. No rows means no access.'
 }
 
 Table staff_sessions {
@@ -156,13 +171,14 @@ Table staff_sessions {
     operator_id [name: 'ix_staff_sessions_operator_id']
   }
 
-  Note: 'One row per issued staff session until removed. The workspace joins this row to the operator to check expiry, permission and disabled status. Sign-out requires the session CSRF token and removes just that session.'
+  Note: 'One row per issued staff session until removed. Each request checks session expiry, operator status and current database assignments. Sign-out requires the session CSRF token and removes just that session.'
 }
 
 Table staff_events {
   id integer [pk, increment, note: 'Database sequence key. Event 1203 can record a successful login after creation 1201 and authorization 1202. Gaps in the sequence are possible.']
   actor varchar(64) [not null, note: 'Text label bootstrap for command-line changes or operator:8 for Alex signing in or out. The bootstrap label alone cannot identify the individual shell administrator.']
-  action varchar(32) [not null, note: 'Current writers emit create, authorize, disable, login or logout. PostgreSQL stores text. An unchanged bootstrap replay produces no extra event.']
+  action varchar(32) [not null, note: 'Current writers emit create, grant, revoke, disable, login or logout. Replays produce no extra event.']
+  permission_code varchar(128) [note: 'Snapshot of the changed code for grant or revoke. Other actions and earlier events have NULL.']
   target_id integer [not null, ref: > platform_operators.id, note: 'Operator affected by the action. For bootstrap disabling Alex, this is 8 even though the actor is bootstrap. The required foreign key keeps the target resolvable.']
   created_at timestamptz [not null, default: `now()`, note: 'PostgreSQL transaction start time, for example 2026-12-04 08:00:00 for the login. The event becomes visible to other transactions on commit.']
 

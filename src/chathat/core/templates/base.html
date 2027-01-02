@@ -1,3 +1,5 @@
+{% set __ = request.state.translate %}
+{% set lang = request.state.lang %}
 <!doctype html>
 <html
   lang="{{ lang }}"
@@ -24,9 +26,9 @@
   </head>
   <body
     class="min-h-dvh bg-base-200 text-base-content antialiased"
-    data-validation="{{ t.validation | tojson | forceescape }}"
+    data-validation="{{ request.state.validation | tojson | forceescape }}"
     {% if script_nonce %}
-      data-request-failed="{{ t.errors.failed }}" x-data="requestFeedback()"
+      data-request-failed="{{ __('errors.failed') }}" x-data="requestFeedback()"
       hx-history="false" @htmx:before-request="error = ''"
       @htmx:response-error="showError($event.detail.xhr)"
       @htmx:send-error="showError()" @htmx:timeout="showError()"
@@ -39,8 +41,8 @@
           type="button"
           data-language-toggle
           {% if reload_url %}data-reload-url="{{ reload_url }}"{% endif %}
-          data-warning="{{ t.common.warning }}"
-          data-cookie-error="{{ t.common.cookies }}"
+          data-warning="{{ __('common.warning') }}"
+          data-cookie-error="{{ __('common.cookies') }}"
           lang="{{ 'en' if lang == 'ar' else 'ar' }}"
         >
           {{ 'English' if lang == 'ar' else 'العربية' }}
@@ -55,7 +57,7 @@
         class="btn btn-circle btn-ghost size-11 shrink-0 border-base-300 bg-base-100 text-base-content"
       >
         <span class="switch-light"
-          ><span class="sr-only">{{ t.common.light }}</span>
+          ><span class="sr-only">{{ __('common.light') }}</span>
           <svg
             aria-hidden="true"
             class="size-5"
@@ -71,7 +73,7 @@
             /></svg
         ></span>
         <span class="switch-dark"
-          ><span class="sr-only">{{ t.common.dark }}</span>
+          ><span class="sr-only">{{ __('common.dark') }}</span>
           <svg
             aria-hidden="true"
             class="size-5"
@@ -169,7 +171,7 @@
           class="flex flex-col justify-between gap-6 aurora p-6 sm:p-10 lg:p-14"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <a class="inline-flex" href="/" aria-label="{{ t.common.home }}"
+            <a class="inline-flex" href="/" aria-label="{{ __('common.home') }}"
               >{{ brand() }}</a
             >
             {{ preferences() }}

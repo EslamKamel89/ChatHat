@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}
-  {{ t.auth.register }}
+  {{ __('auth.register') }}
   · ChatHat
 {% endblock %}
-{% block intro %}{{ t.auth.intro }}{% endblock %}
+{% block intro %}{{ __('auth.intro') }}{% endblock %}
 {% block content %}
-  <h1 class="text-4xl font-bold tracking-tight">{{ t.auth.create }}</h1>
-  <p class="mt-3 text-base-content/75">{{ t.auth.setup }}</p>
+  <h1 class="text-4xl font-bold tracking-tight">{{ __('auth.create') }}</h1>
+  <p class="mt-3 text-base-content/75">{{ __('auth.setup') }}</p>
   <form
     class="mt-9 grid gap-5"
     method="post"
@@ -17,7 +17,7 @@
     hx-disabled-elt="find button[type=submit]"
   >
     <label class="grid gap-2 text-sm font-medium"
-      >{{ t.auth.organization }}
+      >{{ __('auth.organization') }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="text"
@@ -25,7 +25,7 @@
         name="organization_name"
         pattern=".*\S.*"
         autocomplete="organization"
-        placeholder="{{ t.auth.organization_hint }}"
+        placeholder="{{ __('auth.organization_hint') }}"
         maxlength="200"
         required
       />
@@ -40,14 +40,14 @@
         hx-disabled-elt="this"
         hx-swap="none"
       >
-        {{ t.auth.google_register }}
+        {{ __('auth.google_register') }}
       </button>
       <div class="divider my-0 text-sm text-base-content/60">
-        {{ t.auth.or_email }}
+        {{ __('auth.or_email') }}
       </div>
     {% endif %}
     <label class="grid gap-2 text-sm font-medium"
-      >{{ t.common.email }}
+      >{{ __('common.email') }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="email"
@@ -59,13 +59,13 @@
       />
     </label>
     <label class="grid gap-2 text-sm font-medium"
-      >{{ t.common.password }}
+      >{{ __('common.password') }}
       <input
         class="input h-12 w-full rounded-xl font-normal focus:outline-primary"
         type="password"
         name="password"
         autocomplete="new-password"
-        placeholder="{{ t.auth.minimum }}"
+        placeholder="{{ __('auth.minimum') }}"
         minlength="6"
         maxlength="256"
         required
@@ -75,15 +75,15 @@
       class="btn btn-primary mt-2 h-12 rounded-xl text-base"
       type="submit"
     >
-      {{ t.auth.register }}
+      {{ __('auth.register') }}
       <span aria-hidden="true" class="rtl:-scale-x-100">→</span>
     </button>
     <p class="text-sm text-error" role="alert" x-text="error"></p>
   </form>
   <p class="mt-6 text-center text-sm text-base-content/75">
-    {{ t.auth.existing }}
+    {{ __('auth.existing') }}
     <a href="/sign-in" class="link link-primary font-semibold"
-      >{{ t.common.sign_in }}</a
+      >{{ __('common.sign_in') }}</a
     >
   </p>
 {% endblock %}

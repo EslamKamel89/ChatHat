@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import (
@@ -7,18 +8,18 @@ from fastapi.exception_handlers import (
 )
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 from starlette.middleware.errors import ServerErrorMiddleware
 
 from chathat.auth.dependencies.identity import SignInRequired
 from chathat.auth.routes import sessions
 from chathat.core.utils.debug import pr
-from chathat.localization.services.templates import catalog, localized_templates
 from chathat.organizations.routes import dashboard
 from chathat.staff.dependencies.identity import StaffAccessDenied, StaffFailure
 from chathat.staff.routes import access
 
-templates = localized_templates()
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
 NO_STORE = {"Cache-Control": "no-store"}
 ACCOUNT_INPUT_ENDPOINTS = (
     sessions.register,
@@ -52,22 +53,25 @@ def error_page(
     headers: Mapping[str, str] | None = None,
 ) -> Response:
     path = request.url.path
-    _, messages = catalog(request)
+    translate = request.state.translate
     if staff_reason == "invalid" and request.scope.get("endpoint") is access.logout:
-        recovery, label = "/staff", messages["staff"]["home"]
+        recovery, label = "/staff", translate("staff.home")
     elif path == "/staff" or path.startswith("/staff/"):
-        recovery, label = "/staff/login", messages["staff"]["login"]
+        recovery, label = "/staff/login", translate("staff.login")
     elif path == "/dashboard" or path.startswith("/dashboard/"):
-        recovery, label = "/dashboard/view", messages["page_error"]["dashboard"]
+        recovery, label = "/dashboard/view", translate("page_error.dashboard")
     elif path.startswith("/auth/google/"):
-        recovery, label = "/sign-in", messages["common"]["sign_in"]
+        recovery, label = "/sign-in", translate("common.sign_in")
     else:
-        recovery, label = "/", messages["page_error"]["home"]
+        recovery, label = "/", translate("page_error.home")
     return templates.TemplateResponse(
         request,
         "error.html",
         {
             "status": status,
+            "heading": translate(
+                f"page_error.{status}", translate("page_error.default")
+            ),
             "staff_reason": staff_reason,
             "recovery": recovery,
             "recovery_label": label,
@@ -81,13 +85,16 @@ def error_page(
 def inline_error(
     request: Request, status: int, detail: object = None, *, staff_reason: str = ""
 ) -> Response:
-    _, messages = catalog(request)
-    errors = messages["errors"]
+    translate = request.state.translate
     if staff_reason:
-        message = messages["staff"][staff_reason]
+        message = translate(f"staff.{staff_reason}")
     else:
-        fallback = errors["invalid" if status == 422 else "failed"]
-        message = errors.get(detail, fallback) if isinstance(detail, str) else fallback
+        fallback = translate("errors.invalid" if status == 422 else "errors.failed")
+        message = (
+            translate(f"errors.{detail}", fallback)
+            if isinstance(detail, str)
+            else fallback
+        )
     return JSONResponse(
         {"detail": message},
         status_code=status,

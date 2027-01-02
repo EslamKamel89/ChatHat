@@ -1,9 +1,9 @@
 {% extends "dashboard_layout.html" %}
-{% block title %}{{ t.roles.title }} · ChatHat{% endblock %}
+{% block title %}{{ __('roles.title') }} · ChatHat{% endblock %}
 {% macro grants(selected, readonly=false) %}
   <fieldset class="grid gap-3">
     <legend class="mb-2 text-sm font-semibold">
-      {{ t.roles.permissions }}
+      {{ __('roles.permissions') }}
     </legend>
     {% for permission in permissions %}
       <label class="flex items-center gap-3">
@@ -15,7 +15,7 @@
           {% if permission.value in selected %}checked{% endif %}
           {% if readonly %}disabled{% endif %}
         />
-        {{ t.permissions[permission.value] }}
+        {{ __('permissions.' ~ permission.value) }}
       </label>
     {% endfor %}
   </fieldset>
@@ -30,9 +30,9 @@
     @htmx:after-request="if ($event.detail.successful) window.location.reload()"
   >
     <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
-      {{ t.roles.title }}
+      {{ __('roles.title') }}
     </h1>
-    <p class="mt-2 text-base-content/75">{{ t.roles.intro }}</p>
+    <p class="mt-2 text-base-content/75">{{ __('roles.intro') }}</p>
     <p
       class="alert alert-error sticky top-2 z-10 mt-4"
       role="alert"
@@ -42,25 +42,25 @@
     ></p>
     <div class="mt-7 grid items-start gap-6 lg:grid-cols-2">
       <section class="grid min-w-0 gap-4">
-        <h2 class="text-xl font-bold">{{ t.roles.workspace }}</h2>
+        <h2 class="text-xl font-bold">{{ __('roles.workspace') }}</h2>
         <form
           class="grid gap-5 rounded-3xl border border-base-300 bg-base-100 p-6"
           hx-post="/organizations/roles"
         >
           <label class="grid gap-2 font-semibold"
-            >{{ t.roles.name }}
+            >{{ __('roles.name') }}
             <input
               name="name"
               dir="auto"
               class="input w-full rounded-xl font-normal"
-              placeholder="{{ t.roles.reader }}"
+              placeholder="{{ __('roles.reader') }}"
               required
               maxlength="80"
               pattern=".*\S.*"
           /></label>
           {{ grants([]) }}
           <button class="btn btn-primary rounded-xl" type="submit">
-            {{ t.roles.create }}
+            {{ __('roles.create') }}
           </button>
         </form>
         {% for role in roles %}
@@ -72,7 +72,7 @@
                 {{ role_label(role) }}
               </h3>
               <span class="badge badge-soft badge-primary shrink-0"
-                >{{ t.roles.readonly if role.organization_id is none else t.roles.custom }}</span
+                >{{ __('roles.readonly') if role.organization_id is none else __('roles.custom') }}</span
               >
             </div>
             {% if role.organization_id is none %}
@@ -87,17 +87,17 @@
                   class="btn btn-outline btn-primary rounded-xl"
                   type="submit"
                 >
-                  {{ t.roles.save }}
+                  {{ __('roles.save') }}
                 </button>
               </form>
             {% endif %}
           </article>
         {% else %}
-          <p>{{ t.roles.empty }}</p>
+          <p>{{ __('roles.empty') }}</p>
         {% endfor %}
       </section>
       <section class="grid min-w-0 gap-4">
-        <h2 class="text-xl font-bold">{{ t.roles.access }}</h2>
+        <h2 class="text-xl font-bold">{{ __('roles.access') }}</h2>
         <div
           class="divide-y divide-base-300 rounded-3xl border border-base-300 bg-base-100 px-6"
         >
@@ -118,27 +118,27 @@
                   name="role_id"
                   dir="auto"
                 >
-                  <option value="">{{ t.roles.none }}</option>
+                  <option value="">{{ __('roles.none') }}</option>
                   {% for role in roles %}
                     <option
                       value="{{ role.id }}"
                       {% if member.role_id == role.id %}selected{% endif %}
                     >
                       {{ role_label(role) }} ·
-                      {{ t.roles.shared if role.organization_id is none else t.roles.custom }}
+                      {{ __('roles.shared') if role.organization_id is none else __('roles.custom') }}
                     </option>
                   {% endfor %}
                 </select>
                 <button class="btn btn-primary rounded-xl" type="submit">
-                  {{ t.roles.assign }}
+                  {{ __('roles.assign') }}
                 </button>
               </div>
             </form>
           {% else %}
-            <p class="py-6">{{ t.roles.no_members }}</p>
+            <p class="py-6">{{ __('roles.no_members') }}</p>
           {% endfor %}
         </div>
-        <p class="text-sm text-base-content/70">{{ t.roles.remove }}</p>
+        <p class="text-sm text-base-content/70">{{ __('roles.remove') }}</p>
       </section>
     </div>
   </main>
