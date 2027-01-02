@@ -1,4 +1,4 @@
 interface:
   display_name: "05 · Walk Unstaged"
-  short_description: "Explain one unstaged execution path in plain spoken language"
-  default_prompt: "Use $walk-unstaged to walk me through the last unstaged ChatHat batch in execution order."
+  short_description: "Follow production calls and returns in detail in VS Code"
+  default_prompt: "Use $walk-unstaged to walk me through the latest unstaged production changes in detail. Start at the entry point and follow each meaningful call and return while I read along in VS Code. Skip tests, documentation and obvious code."

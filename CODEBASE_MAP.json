@@ -48,10 +48,10 @@
     "summary": "Skill picker label and default prompt for simplify-batch."
   },
   ".agents/skills/walk-unstaged/SKILL.md": {
-    "summary": "Give a short, screen-reader-friendly walkthrough of ChatHat\u2019s unstaged and untracked production code in execution order. Use for a requested spoken walkthrough, including during batch questions."
+    "summary": "Give a detailed spoken walkthrough of ChatHat\u2019s unstaged and untracked production code, following calls and returns from the entry point while the developer reads along in VS Code. Use for a requested spoken walkthrough, including during batch questions."
   },
   ".agents/skills/walk-unstaged/agents/openai.yaml": {
-    "summary": "Skill picker label and default prompt for walk-unstaged."
+    "summary": "Skill picker label and prompt for a detailed walkthrough of production calls and returns in VS Code."
   },
   ".dockerignore": {
     "summary": "Excludes local dependencies, secrets, caches, and runtime data from Docker build contexts."
