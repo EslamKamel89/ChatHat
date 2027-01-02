@@ -69,10 +69,10 @@
     "summary": "Selects the frontend Jinja formatter plugin and jinja-template parser for feature HTML templates."
   },
   "AGENTS.md": {
-    "summary": "Repository instructions for end-to-end feature completion, formatting, frontend conventions, developer review, safe verification and index maintenance."
+    "summary": "Repository instructions for functional core and imperative shell design, coordinator call depth, end-to-end feature completion, formatting, frontend conventions, developer review, safe verification and index maintenance."
   },
   "README.md": {
-    "summary": "Project setup, startup seeding, customer and staff layouts, dashboard navigation, direct platform permissions, Google account flows, role management, English and Arabic localization, form and JSON request conventions, browser errors and verification commands."
+    "summary": "Project setup, coordinator conventions, startup seeding, customer and staff layouts, dashboard navigation, direct platform permissions, Google account flows, role management, English and Arabic localization, form and JSON request conventions, browser errors and verification commands."
   },
   "commands.md": {
     "summary": "Fresh database initialization, automatic system data seeding, development Compose helpers, migrations, Black and Jinja formatting, pytest, Alembic, single, bulk and all-permission commands, staff bootstrap and logout checks, demo accounts, language switching, error recovery and browser checks."

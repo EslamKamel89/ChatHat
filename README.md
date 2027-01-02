@@ -37,6 +37,8 @@ For Phases 03–12, open the [phase map](docs/chathat-implementation-plan.md#pha
 
 Codex implements and tests one batch at a time. The developer reviews the changes before staging. Follow the [development workflow](docs/development-workflow.md) for assignments, corrections and approval. Development and testing use Docker Compose with Nginx as the HTTP entry point.
 
+Use [Functional Core, Imperative Shell](docs/development-workflow.md#functional-core-imperative-shell). Start reading a use case at its coordinator. It shows the sequence of decisions and effects, including what happens on failure. Keep application calls at most three levels deep.
+
 ## Getting started
 
 Install Docker with Compose V2. On a fresh checkout, copy `.env.example` to `.env`

@@ -8,6 +8,27 @@ Ask “Implement P03-I01” to have Codex prepare the first checkpoint, capture 
 
 Read [AGENTS.md](../AGENTS.md) first. Use the [specification](chathat-spec.md) for behavior, the [implementation plan](chathat-implementation-plan.md) for order, and the relevant [tracker and notes](progress-documentation/) for recorded evidence. Query [the map](../CODEBASE_MAP.json) by path and responsibility, then verify declarations, callers and tests in the checkout. Resolve material conflicts before dependent work.
 
+## Functional core, imperative shell
+
+Always use one **coordinator function per use case**. A developer should be able to open it and follow the whole operation from inputs to outcome. The route, command or job handler can itself be the coordinator. When several entry points share the same workflow, have them call the same coordinator.
+
+- **Imperative shell.** The coordinator shows the order of authorization, reads, decisions, writes, audit events and the returned result. Make early exits, transaction ownership, rollback and cleanup visible where they apply. Pass the verified actor, organization scope and dependencies explicitly. Enforce authorization even when the coordinator is called directly.
+- **Functional core.** Give business rules plain values and return decisions or data. The same inputs must produce the same result. Keep database access, network calls, logging, clock reads and mutations of external state in the shell. Pass in time or other variable inputs when a decision needs them.
+
+### Count call depth
+
+Keep each path **at most three levels deep**. Count the first ChatHat handler as level 1. Each nested call to another ChatHat function or method adds one level, including awaited calls. Framework and library internals do not count. A series of calls from the same function stays at the same depth.
+
+| Level | Example for a permission grant |
+| --- | --- |
+| 1 | The CLI handler parses the arguments and supplies a database session. |
+| 2 | The coordinator locks the operator, reads assignments, asks which grants should change, writes the changes and audit events in one transaction, then returns the outcome. |
+| 3 | A pure function compares requested and current permissions. It returns the changes or a denial. Database helpers called directly by the coordinator are also at level 3. |
+
+When a helper needs another application call at level 4, move that call up to the coordinator and pass its result to the helper. Remove pass-through wrappers. Keep short flows at one or two levels. Preserve authorization checks, locks and transaction boundaries when flattening a flow.
+
+During implementation and review, trace one success and one denial or failure. Identify the coordinator and count the deepest application call on each path. Test pure decisions with explicit inputs and verify the shell's effects and rollback using isolated integration tests.
+
 ## Feature completion
 
 At checkpoint planning, identify the intended actor, where they start in the UI, what they do and what outcome they should see. Include these in the step and its tests even when the plan only names a backend operation.
@@ -85,7 +106,7 @@ Implement the first batch only and stop for review.
 ## 02–05 · Implement and understand one batch
 
 1. Use `$implement-batches` with the assignment. Verify the checkout and compare the index with the baseline. Account for previous batches on continuation. State the objective before editing. Prefer one decision across a few related files.
-2. Follow execution order from the actual request, job or command. Resolve trusted identity at the boundary. Pass verified organization scope and dependencies explicitly. Show where authorization happens, who owns the transaction and how errors release resources. Keep business logic independent of mutable global state.
+2. Follow the [coordinator and call depth rules](#functional-core-imperative-shell) from the actual request, job or command. Resolve trusted identity at the boundary. Pass verified organization scope and dependencies explicitly. Show where authorization happens, who owns the transaction and how errors release resources. Keep business logic independent of mutable global state.
 3. After every code change, run Black on the changed Python files and Prettier with the configured Jinja parser on the changed HTML files. Follow the [formatter commands](../commands.md#format-changed-files), inspect the diff and verify Jinja rendering. Automatically apply `$simplify-batch` to the unstaged batch. Trace a concrete success and a denial or failure. Preserve async behavior, query boundaries and security. Explain any behavior change separately.
 4. Run the preparation portion of `$finish-batch` without staging. Verify the change and update relevant usage documentation and map entries. Follow AGENTS.md for schema, exclusions and validation. Keep progress out of the map.
 5. Present the exact safe non-test changes, including new files. Give a reading guide with verified paths, line numbers and symbols in execution order. Follow a fictional input through the decisive branch, result and cleanup. Name a breakpoint and value to inspect. Summarize observed tests, gaps and the proposed next batch. Pause even after corrections and the final batch.
